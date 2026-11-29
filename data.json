@@ -1,5 +1,5 @@
 {
- "source_sync": "29.11.2026 06:12",
+ "source_sync": "29.11.2026 18:48",
  "source_url": "https://www.sipky.org/?region=jmoss&league=83713&page=ligova-skupina",
  "team": {
   "id": 873473,
@@ -207,24 +207,6 @@
  ],
  "next_matches": [
   {
-   "date": "2026-11-29",
-   "time": "15:00",
-   "round": 9,
-   "home": {
-    "id": 873473,
-    "name": "Vlci"
-   },
-   "away": {
-    "id": 874241,
-    "name": "Ex na EX Brno B"
-   },
-   "place": {
-    "id": 143105,
-    "name": "U Dvořáků, Brno",
-    "address": "Hlavní 119, 624 00 Brno"
-   }
-  },
-  {
    "date": "2026-12-06",
    "time": "15:00",
    "round": 10,
@@ -240,6 +222,24 @@
     "id": 143105,
     "name": "U Dvořáků, Brno",
     "address": "Hlavní 119, 624 00 Brno"
+   }
+  },
+  {
+   "date": "2026-12-13",
+   "time": "15:00",
+   "round": 11,
+   "home": {
+    "id": 874497,
+    "name": "Šmoulové z PBL Brno"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "place": {
+    "id": 96769,
+    "name": "Pivní bar Lidická, Brno",
+    "address": null
    }
   }
  ],
