@@ -29,3 +29,22 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 
 ## Seznam verzí
 `changelog.json`: nová verze se přidává **na začátek** seznamu (pole `new` = nové věci, `fix` = opravy). První záznam se zobrazí v patičce jako aktuální verze. Při změně skriptů nebo stylů zvyš také číslo `?v=` v `index.html`, aby si prohlížeče stáhly čerstvé soubory.
+
+## Sponzoři
+Záložka *Sponzoři* čte soubor `sponzori.json` v kořeni repozitáře. Prázdný seznam `[]` zobrazí text „Sponzory brzy doplníme“. Sponzor se přidá jako položka seznamu, zobrazují se v uvedeném pořadí:
+
+```json
+[
+  {
+    "name": "Pivnice U Dvořáků",
+    "logo": "assets/sponzori/u-dvoraku.png",
+    "url": "https://www.example.cz",
+    "text": "Domácí hospoda Vlků"
+  }
+]
+```
+
+- `name` je povinné, ostatní pole jsou volitelná.
+- `logo`: obrázek nahraj do `assets/sponzori/` (ideálně čtvercový PNG nebo SVG, aspoň 112 × 112 px). Bez loga se zobrazí první písmeno názvu.
+- `url` musí začínat `https://` nebo `http://`, jinak se odkaz nezobrazí.
+- `text`: krátký popis na jeden řádek.

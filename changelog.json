@@ -1,5 +1,13 @@
 [
  {
+  "version": "3.8",
+  "date": "2026-12-02",
+  "title": "Sponzoři",
+  "new": [
+   "Nová záložka Sponzoři v menu: logo, název, krátký popis a odkaz na web každého sponzora."
+  ]
+ },
+ {
   "version": "3.7",
   "date": "2026-12-02",
   "title": "Obnovení a přehlednější docházka",
