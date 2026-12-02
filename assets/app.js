@@ -74,10 +74,10 @@ function render(d) {
   $('#history').innerHTML = `<h2 class="h">Historie zápasů</h2>` + (hist.length
     ? `<p class="dim">Výhry ${cnt('w')} · Remízy ${cnt('d')} · Prohry ${cnt('l')}</p>` + hist.map(h => {
         const r = res(h), home = h.home.id === me;
-        return `<div class="m"><div><b>${short(h)}</b> · ${h.round}. kolo ${badge(home)}<br>
+        return `<div class="m"><div><b>${short(h)}</b> <small>· ${h.round}. kolo · ${home ? 'doma' : 'venku'}</small><br>
           <small>${esc(h.home.name)} <b>${h.score[0]} : ${h.score[1]}</b> ${esc(h.away.name)}</small>
           ${h.match_id ? `<br><small><a href="https://www.sipky.org/?region=jmoss&page=detail-zapisu-ligoveho-utkani&league_match=${h.match_id}" target="_blank" rel="noopener">zápis na sipky.org</a></small>` : ''}</div>
-          <span class="chip ${r === 'w' ? 'on' : r === 'l' ? 'off' : 'wait'}">${r === 'w' ? 'Výhra' : r === 'l' ? 'Prohra' : 'Remíza'}</span></div>`;
+          <span class="chip ${r === 'w' ? 'on' : r === 'l' ? 'loss' : 'wait'}">${r === 'w' ? 'Výhra' : r === 'l' ? 'Prohra' : 'Remíza'}</span></div>`;
       }).join('')
     : '<p class="dim">Odehrané zápasy se zde objeví po prvním zápase, který import zachytí.</p>');
 
