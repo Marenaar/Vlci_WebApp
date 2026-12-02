@@ -6,21 +6,32 @@
   const dn = p => p.nickname || p.name;                 // zobrazované jméno: přezdívka, jinak jméno
   const MSG = {
     bad_login: 'Jméno a PIN k sobě nesedí.', locked: 'Příliš mnoho pokusů, zkus to za 15 minut.',
-    bad_old: 'Starý PIN nesedí.', same_pin: 'Nový PIN musí být jiný než starý.',
+    bad_old: 'Dosavadní PIN nesedí.', same_pin: 'Nový PIN musí být jiný než ten dosavadní.',
     bad_pin_format: 'PIN musí mít přesně 6 číslic.', forbidden: 'Na tohle nemáš oprávnění.',
-    taken: 'Občerstvení už má někdo jiný.', self: 'Sám sobě tohle změnit nejde.', bad_nick: 'Přezdívka může mít nejvýše 24 znaků.'
+    taken: 'Občerstvení už zajišťuje někdo jiný.', self: 'Sám sobě tohle změnit nejde.', bad_nick: 'Přezdívka může mít nejvýše 24 znaků.',
+    bad_name: 'Vyplň jméno.', must_change: 'Nejdřív si změň úvodní PIN.'
   };
+  // Jeden slovník stavů docházky všude (vlastní tlačítka jsou v 1. osobě).
+  const ST = { yes: 'Hraje', no: 'Nehraje', maybe: 'Možná' }, MY = { yes: 'Hraju', no: 'Nehraju', maybe: 'Možná' }, NONE = 'Bez odpovědi';
   const HEAD = { att: '<h2 class="h">Docházka a občerstvení</h2>', prof: '<h2 class="h">Profil</h2>', stats: '<h2 class="h">Statistiky docházky</h2>' };
-  let S = JSON.parse(localStorage.getItem('vlci_session') || 'null');
-  let data, next, ov, adm, reveal = null, pend = null, view = 'main', note = { box: '', text: '' };
+  const HELP = '<p class="dim">Zapomněl jsi PIN? Napiš kapitánovi, vygeneruje ti nový.</p>';
+  const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+  let S = JSON.parse(get('vlci_session') || 'null');
+  let data, next, ov, adm, players = null, reveal = null, pend = null, open = null, addOpen = false, loginPin = null;
+  let view = 'main', note = { box: '', text: '', ok: false };
   let tab = (location.hash || '#zapas').slice(1);
 
-  const save = () => localStorage.setItem('vlci_session', JSON.stringify(S));
+  const save = () => put('vlci_session', S ? JSON.stringify(S) : null);
   const show = (box, html) => { boxes[box].innerHTML = html; };
-  const say = (box, text) => { note = { box, text }; };
-  const noteHtml = box => note.box === box && note.text ? `<p class="err" role="alert">${E(note.text)}</p>` : '';
-  const fail = (box, e) => say(box, MSG[e.message] || 'Chyba: ' + e.message);
-  const loginLink = (txt, btn) => `<p class="dim">${txt}</p><a class="b" href="#profil">${btn}</a>`;
+  const say = (box, text, ok = false) => { note = { box, text, ok }; };
+  const noteHtml = box => note.box === box && note.text
+    ? (note.ok ? `<p class="ok" role="status">${E(note.text)}</p>` : `<p class="err" role="alert">${E(note.text)}</p>`) : '';
+  const errText = e => MSG[e.message] || (e instanceof TypeError
+    ? 'Nepodařilo se spojit se serverem. Zkontroluj připojení a zkus to znovu.' : 'Něco se nepovedlo. Zkus to prosím znovu.');
+  const fail = (box, e) => { if (!MSG[e.message]) console.error(e); say(box, errText(e)); };
+  const announce = t => { const l = document.getElementById('live'); if (l) { l.textContent = ''; setTimeout(() => { l.textContent = t; }, 50); } };
+  const dateCz = iso => iso.split('-').reverse().map(Number).join('. ');
 
   async function rpc(fn, args = {}) {
     const r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + fn, {
@@ -33,38 +44,51 @@
 
   async function authFail(e, box) {
     if (e.message === 'not_logged_in') {
-      S = null; localStorage.removeItem('vlci_session');
+      S = null; save();
       say('prof', 'Přihlášení vypršelo, přihlas se znovu.');
       return renderAll();
     }
     fail(box, e);
-    show(box, HEAD[box] + noteHtml(box) + '<button class="b" data-act="retry">Zkusit znovu</button>');
+    show(box, HEAD[box] + noteHtml(box) + '<button class="b" data-v="retry">Zkusit znovu</button>');
   }
 
-  function renderAll() { renderAtt(); renderProf(); if (tab === 'statistiky') renderStats(); }
+  const renderAll = () => Promise.all([renderAtt(), renderProf(), tab === 'statistiky' ? renderStats() : null]);
+
+  /* ---------- přihlašovací formulář (v Profilu i přímo v kartě Docházka) ---------- */
+  async function loginForm(box) {
+    players = players || await rpc('player_list');
+    const last = get('vlci_last'), known = players.some(p => String(p.id) === last);
+    return `<form data-f="login"><label>Jméno<select name="player" required><option value="" disabled ${known ? '' : 'selected'}>Vyber své jméno</option>${players.map(p => `<option value="${p.id}" ${String(p.id) === last ? 'selected' : ''}>${E(p.nickname ? `${p.nickname} (${p.name})` : p.name)}</option>`).join('')}</select></label>
+      <label>PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label>
+      <button class="b">Přihlásit</button></form>${HELP}`;
+  }
 
   /* ---------- karta Zápas: docházka a občerstvení ---------- */
   async function renderAtt() {
-    if (!configured()) return;                                   // zůstane text „Připravujeme"
+    if (!configured()) return show('att', HEAD.att + '<p class="dim">Připravujeme: každý hráč si zde potvrdí účast a u domácích zápasů se určí, kdo zajistí občerstvení.</p>');
     if (!next) return show('att', HEAD.att + '<p class="dim">Zatím není vypsaný další zápas.</p>');
-    if (!S) return show('att', HEAD.att + loginLink('Pro potvrzení účasti se přihlas.', 'Přihlásit se'));
-    if (S.must_change) return show('att', HEAD.att + loginLink('Nejdřív si změň úvodní PIN.', 'Změnit PIN'));
-    try { ov = await rpc('overview', { p_token: S.token }); attView(); } catch (e) { await authFail(e, 'att'); }
+    try {
+      if (!S) return show('att', `${HEAD.att}<p class="dim">Přihlas se a potvrď, jestli v ${dateCz(next.date)} hraješ.</p>${noteHtml('att')}${await loginForm('att')}`);
+      if (S.must_change) return show('att', `${HEAD.att}<p class="dim">Nejdřív si změň úvodní PIN.</p><a class="b" href="#profil">Změnit PIN</a>`);
+      ov = await rpc('overview', { p_token: S.token }); attView();
+    } catch (e) { await authFail(e, 'att'); }
   }
+
+  const tag = st => `<span class="tag ${st || 'none'}">${st ? ST[st] : NONE}</span>`;
 
   function attView() {
     const me = ov.me, key = next.date, home = next.home.id === data.team.id;
     const att = Object.fromEntries(ov.attendance.filter(a => a.match === key).map(a => [a.player, a.status]));
     const cnt = s => ov.players.filter(p => att[p.id] === s).length;
-    const wait = ov.players.length - cnt('yes') - cnt('no') - cnt('maybe');
+    const none = ov.players.length - cnt('yes') - cnt('no') - cnt('maybe');
     const mySt = att[me.id], inTeam = ov.players.some(p => p.id === me.id);
-    const mine = inTeam ? `<div class="you"><h3 class="h sm">Tvoje účast</h3><div class="seg big">${[['yes', 'Hraju'], ['no', 'Nehraju'], ['maybe', 'Nevím']].map(([s, l]) =>
-      `<button data-att="${s}" data-p="${me.id}" class="${mySt === s ? 'act' : ''}" aria-pressed="${mySt === s}">${l}</button>`).join('')}</div></div>` : '';
+    const mine = inTeam ? `<div class="you"><h3 class="h sm">Tvoje účast</h3><div class="seg big">${['yes', 'no', 'maybe'].map(s =>
+      `<button data-att="${s}" data-p="${me.id}" class="${mySt === s ? 'act' : ''}" aria-pressed="${mySt === s}">${MY[s]}</button>`).join('')}</div></div>` : '';
     const rows = ov.players.filter(p => p.id !== me.id).map(p => {
-      const st = att[p.id], lab = { yes: 'Hraje', no: 'Ne', maybe: '?' };
+      const st = att[p.id];
       const ctl = me.is_admin
-        ? `<div class="seg">${['yes', 'no', 'maybe'].map(s => `<button data-att="${s}" data-p="${p.id}" class="${st === s ? 'act' : ''}" aria-pressed="${st === s}">${lab[s]}</button>`).join('')}</div>`
-        : `<span class="chip ${st === 'yes' ? 'on' : st === 'no' ? 'off' : 'wait'}">${st === 'yes' ? 'Hraje' : st === 'no' ? 'Nehraje' : st === 'maybe' ? 'Možná' : 'Čeká'}</span>`;
+        ? `<div class="seg">${['yes', 'no', 'maybe'].map(s => `<button data-att="${s}" data-p="${p.id}" class="${st === s ? 'act' : ''}" aria-pressed="${st === s}" aria-label="${E(dn(p))}: ${ST[s]}">${ST[s]}</button>`).join('')}</div>`
+        : tag(st);
       return `<div class="pr"><span title="${E(p.name)}">${E(dn(p))}</span>${ctl}</div>`;
     }).join('');
     const c = ov.catering.find(x => x.match === key);
@@ -73,69 +97,79 @@
           ${!c ? `<button class="b" data-cat="${me.id}">Beru to</button>` : c.player === me.id ? '<button class="b ghost" data-cat="">Zrušit</button>' : ''}</div>
         ${me.is_admin ? `<label class="dim">Přidělit (správce)<select data-catsel><option value="">nikdo</option>${ov.players.map(p => `<option value="${p.id}" ${c && c.player === p.id ? 'selected' : ''}>${E(dn(p))}</option>`).join('')}</select></label>` : ''}`
       : '<p class="dim">Venkovní zápas, občerstvení se neřeší.</p>';
-    show('att', `${HEAD.att}${noteHtml('att')}${mine}<h3 class="h sm">Tým</h3><p class="dim">${next.date.split('-').reverse().map(Number).join('. ')} · ${cnt('yes')} hrají · ${cnt('no')} ne · ${cnt('maybe')} možná · ${wait} čeká</p>${rows}${cat}`);
+    show('att', `${HEAD.att}${noteHtml('att')}${mine}<div class="top"><h3 class="h sm">Tým · ${dateCz(key)}</h3><button class="lnk" data-share>Sdílet sestavu</button></div>
+      <p class="dim sum">Hraje ${cnt('yes')} · Nehraje ${cnt('no')} · Možná ${cnt('maybe')} · Bez odpovědi ${none}</p>${rows}${cat}`);
+  }
+
+  async function shareLineup() {
+    const att = Object.fromEntries(ov.attendance.filter(a => a.match === next.date).map(a => [a.player, a.status]));
+    const opp = next.home.id === data.team.id ? next.away.name : next.home.name;
+    const who = s => ov.players.filter(p => (att[p.id] || null) === s).map(dn).join(', ') || '–';
+    const text = `Vlci – ${opp}, ${dateCz(next.date)} v ${next.time}, ${next.place.name}\nHraje: ${who('yes')}\nMožná: ${who('maybe')}\nNehraje: ${who('no')}\nBez odpovědi: ${who(null)}`;
+    if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    await navigator.clipboard.writeText(text);
+    say('att', 'Sestava zkopírována, stačí ji vložit do WhatsAppu.', true);
   }
 
   /* ---------- karta Statistiky: docházka ---------- */
   async function renderStats() {
-    if (!configured()) return;
-    if (!S) return show('stats', HEAD.stats + loginLink('Statistiky docházky vidí přihlášení hráči.', 'Přihlásit se'));
-    if (S.must_change) return show('stats', HEAD.stats + loginLink('Nejdřív si změň úvodní PIN.', 'Změnit PIN'));
+    if (!configured()) return show('stats', HEAD.stats + '<p class="dim">Připravujeme.</p>');
+    if (!S) return show('stats', HEAD.stats + '<p class="dim">Statistiky docházky vidí přihlášení hráči.</p><a class="b" href="#profil">Přihlásit se</a>');
+    if (S.must_change) return show('stats', HEAD.stats + '<p class="dim">Nejdřív si změň úvodní PIN.</p><a class="b" href="#profil">Změnit PIN</a>');
     try {
       const r = await rpc('attendance_stats', { p_token: S.token }), m = r.matches;
       if (!m) return show('stats', HEAD.stats + '<p class="dim">Statistiky se začnou počítat po prvním odehraném zápase, u kterého se vyplňovala docházka.</p>');
       const list = r.players.map(p => ({ ...p, none: m - p.yes - p.no - p.maybe, pct: Math.round(100 * p.yes / m) })).sort((a, b) => b.pct - a.pct || dn(a).localeCompare(dn(b), 'cs'));
-      show('stats', `${HEAD.stats}<p class="dim">Podle potvrzené účasti u ${m} odehraných zápasů s evidencí docházky. Nejde o skutečně odehrané zápasy, ty přijdou později.</p>` +
+      show('stats', `${HEAD.stats}<p class="dim">Počítá se potvrzená účast u ${m} odehraných zápasů, ne to, kdo skutečně nastoupil.</p>` +
         list.map(p => `<div class="st"><div class="top"><b>${E(dn(p))}</b><span>${p.yes}/${m} · ${p.pct} %</span></div>
           <div class="bar" role="img" aria-label="${p.pct} %"><i style="width:${p.pct}%"></i></div>
-          <small class="dim">ne ${p.no} · možná ${p.maybe} · bez odpovědi ${p.none}</small></div>`).join(''));
+          <small class="dim">Nehraje ${p.no} · Možná ${p.maybe} · Bez odpovědi ${p.none}</small></div>`).join(''));
     } catch (e) { await authFail(e, 'stats'); }
   }
 
   /* ---------- karta Profil: přihlášení, přezdívka, PIN, správa ---------- */
   async function renderProf() {
-    if (!configured()) return;
+    if (!configured()) return show('prof', HEAD.prof + '<p class="dim">Připravujeme.</p>');
     try {
-      if (!S) return await loginView();
+      if (!S) return show('prof', `${HEAD.prof}<p class="dim">Přihlas se svým jménem a PINem.</p>${noteHtml('prof')}${await loginForm('prof')}`);
       if (S.must_change || view === 'pin') return pinView();
       if (view === 'admin') { adm = await rpc('admin_players', { p_token: S.token }); return adminView(); }
       profileView();
     } catch (e) { await authFail(e, 'prof'); }
   }
 
-  async function loginView() {
-    const list = await rpc('player_list'), last = localStorage.getItem('vlci_last');
-    show('prof', `${HEAD.prof}<p class="dim">Přihlas se svým jménem a PINem.</p>${noteHtml('prof')}
-      <form id="f-login"><label>Jméno<select name="player" required><option value="" disabled ${list.some(p => String(p.id) === last) ? '' : 'selected'}>Vyber své jméno</option>${list.map(p => `<option value="${p.id}" ${String(p.id) === last ? 'selected' : ''}>${E(p.nickname ? `${p.nickname} (${p.name})` : p.name)}</option>`).join('')}</select></label>
-      <label>PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label>
-      <button class="b">Přihlásit</button></form>`);
-  }
-
   function profileView() {
-    show('prof', `${HEAD.prof}<p><b>${E(S.name)}</b> ${S.is_admin ? '<span class="chip on">správce</span>' : ''}</p>${noteHtml('prof')}
-      <form id="f-nick"><label>Přezdívka (zobrazuje se v docházce)<input name="nick" maxlength="24" value="${E(S.nickname || '')}" placeholder="např. Vlk"></label>
+    show('prof', `${HEAD.prof}<div class="top"><b>${E(S.name)}</b>${S.is_admin ? '<span class="chip">správce</span>' : ''}</div><p class="dim">Jméno jako na soupisce mění správce.</p>${noteHtml('prof')}
+      <form data-f="nick"><label>Přezdívka (zobrazuje se v docházce)<input name="nick" maxlength="24" value="${E(S.nickname || '')}" placeholder="např. Vlk"></label>
       <button class="b">Uložit přezdívku</button></form>
-      <p class="dim">Jméno jako na soupisce mění správce.</p>
-      <div class="seg"><button class="b ghost" data-v="pin">Změnit PIN</button>${S.is_admin ? '<button class="b ghost" data-v="admin">Správa týmu</button>' : ''}<button class="b ghost" data-v="out">Odhlásit</button></div>`);
+      <div class="seg"><button class="b ghost" data-v="pin">Změnit PIN</button>${S.is_admin ? '<button class="b ghost" data-v="admin">Správa týmu</button>' : ''}<button class="b ghost" data-v="out">Odhlásit</button></div>
+      <p class="dim"><a href="#verze">Verze a změny</a></p>`);
   }
 
   function pinView() {
     const forced = S.must_change, f = (n, l, ac) => `<label>${l}<input name="${n}" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="${ac}" required></label>`;
-    show('prof', `${HEAD.prof}<h3 class="h sm">Změna PINu</h3><p class="dim">${forced ? 'Při prvním přihlášení si musíš zvolit vlastní 6místný PIN.' : 'Zvol nový 6místný PIN.'}</p>${noteHtml('prof')}
-      <form id="f-pin">${f('old', 'Dosavadní PIN', 'current-password')}${f('n1', 'Nový PIN', 'new-password')}${f('n2', 'Nový PIN znovu', 'new-password')}
-      <button class="b">Uložit PIN</button>${forced ? '' : '<button type="button" class="b ghost" data-v="back">Zpět</button>'}</form>`);
+    show('prof', `${HEAD.prof}<h3 class="h sm">Změna PINu</h3><p class="dim">${forced ? 'Při prvním přihlášení si zvol vlastní 6místný PIN.' : 'Zvol nový 6místný PIN.'}</p>${noteHtml('prof')}
+      <form data-f="pin">${forced && loginPin ? '' : f('old', 'Dosavadní PIN', 'current-password')}${f('n1', 'Nový PIN', 'new-password')}${f('n2', 'Nový PIN znovu', 'new-password')}
+      <button class="b">Uložit PIN</button>${forced ? '<button type="button" class="b ghost" data-v="out">Odhlásit</button>' : '<button type="button" class="b ghost" data-v="back">Zpět</button>'}</form>`);
   }
 
   function adminView() {
     const r = reveal ? `<div class="rev"><p>PIN pro <b>${E(reveal.name)}</b>: <b class="pin">${E(reveal.pin)}</b></p>
       <button class="b" data-adm="copy">Zkopírovat zprávu</button><p class="dim">Zobrazuje se jen teď. Hráč si ho po prvním přihlášení změní.</p></div>` : '';
-    const rows = adm.map(x => `<div class="pr col"><span>${E(x.name)}${x.nickname ? ` „${E(x.nickname)}“` : ''} <small class="dim">${[x.is_admin ? 'správce' : '', x.plays ? '' : 'nehraje', x.active ? '' : 'vyřazen', x.must_change ? 'čeká na změnu PINu' : ''].filter(Boolean).join(' · ')}</small></span>
-      <div class="seg"><button data-adm="pin" data-id="${x.id}">Nový PIN</button><button data-adm="rename" data-id="${x.id}">Přejmenovat</button>
-      <button data-adm="active" data-id="${x.id}">Aktivní: ${x.active ? 'ano' : 'ne'}</button><button data-adm="plays" data-id="${x.id}">Hráč: ${x.plays ? 'ano' : 'ne'}</button>
-      <button data-adm="admin" data-id="${x.id}">Správce: ${x.is_admin ? 'ano' : 'ne'}</button></div>${pend && pend.id === x.id ? confirmBox(pend.a, x) : ''}</div>`).join('');
-    show('prof', `<div class="top"><h2 class="h">Správa týmu</h2><button class="lnk" data-v="back">Zpět</button></div>${noteHtml('prof')}${r}${rows}
-      <form id="f-add"><label>Nový hráč<input name="name" maxlength="60" placeholder="Jméno a příjmení" required></label>
-      <label class="chk"><input type="checkbox" name="plays" checked> hraje v zápasech</label><button class="b">Přidat a vygenerovat PIN</button></form>`);
+    const add = addOpen ? `<form data-f="add" class="rev"><label>Nový hráč<input name="name" maxlength="60" placeholder="Jméno a příjmení" required></label>
+      <label class="chk"><input type="checkbox" name="plays" checked> hraje v zápasech</label><div class="seg"><button class="b">Přidat a vygenerovat PIN</button><button type="button" class="b ghost" data-adm="add">Zrušit</button></div></form>`
+      : '<button class="b ghost" data-adm="add">+ Přidat hráče</button>';
+    const rows = adm.map(x => {
+      const meta = [x.is_admin ? 'správce' : '', x.plays ? '' : 'nehraje', x.active ? '' : 'vyřazen', x.must_change ? 'čeká na změnu PINu' : ''].filter(Boolean).join(' · ');
+      const isOpen = open === x.id;
+      return `<div class="pr col"><div class="top wide"><span>${E(x.name)}${x.nickname ? ` „${E(x.nickname)}“` : ''}${meta ? ` <small class="dim">${meta}</small>` : ''}</span>
+        <button class="lnk" data-adm="open" data-id="${x.id}" aria-expanded="${isOpen}">${isOpen ? 'Zavřít' : 'Upravit'}</button></div>
+        ${isOpen ? `<div class="seg"><button data-adm="rename" data-id="${x.id}">Přejmenovat</button><button data-adm="plays" data-id="${x.id}">${x.plays ? 'Nehraje v zápasech' : 'Hraje v zápasech'}</button>
+        <button data-adm="pin" data-id="${x.id}">Nový PIN</button><button data-adm="admin" data-id="${x.id}">${x.is_admin ? 'Odebrat správce' : 'Udělat správcem'}</button>
+        <button data-adm="active" data-id="${x.id}">${x.active ? 'Vyřadit' : 'Vrátit do týmu'}</button></div>` : ''}
+        ${pend && pend.id === x.id ? confirmBox(pend.a, x) : ''}</div>`;
+    }).join('');
+    show('prof', `<div class="top"><h2 class="h">Správa týmu</h2><button class="lnk tall" data-v="back">Zpět</button></div>${noteHtml('prof')}${r}${add}${rows}`);
   }
 
   // Akce, které nejdou snadno vrátit, se potvrzují přímo v řádku hráče.
@@ -147,20 +181,32 @@
   function confirmBox(a, x) {
     const [q, yes] = RISKY[a](x);
     return `<div class="rev" role="alertdialog" aria-label="Potvrzení"><p>${E(q)}</p><div class="seg">
-      <button class="act" data-adm="${a}" data-id="${x.id}" data-ok="1">${yes}</button><button data-adm="cancel">Zrušit</button></div></div>`;
+      <button class="act" data-adm="${a}" data-id="${x.id}" data-ok="1">${yes}</button><button data-adm="cancel" data-id="${x.id}">Zrušit</button></div></div>`;
   }
 
   const mk = (name, pin) => ({ name, pin, text: `Ahoj ${name}, tvůj PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, v nabídce Profil vyber své jméno, přihlas se a PIN si změň.` });
 
   async function adminAction(b) {
     const a = b.dataset.adm, id = +b.dataset.id, pl = adm.find(x => x.id === id);
-    if (a === 'copy') { await navigator.clipboard.writeText(reveal.text); say('prof', 'Zpráva zkopírována, stačí ji vložit do WhatsAppu nebo SMS.'); return; }
+    if (a === 'copy') { await navigator.clipboard.writeText(reveal.text); say('prof', 'Zpráva zkopírována, stačí ji vložit do WhatsAppu nebo SMS.', true); return; }
+    if (a === 'add') { addOpen = !addOpen; return; }
+    if (a === 'open') { open = open === id ? null : id; pend = null; return; }
     if (a === 'cancel') { pend = null; return; }
     if (RISKY[a] && RISKY[a](pl) && !b.dataset.ok) { pend = { a, id }; return; }
     pend = null;
     if (a === 'pin') { const r = await rpc('admin_reset_pin', { p_token: S.token, p_player: id }); reveal = mk(pl.name, r.pin); return; }
     const patch = a === 'rename' ? { p_name: prompt('Nové jméno', pl.name) || pl.name } : a === 'active' ? { p_active: !pl.active } : a === 'plays' ? { p_plays: !pl.plays } : { p_is_admin: !pl.is_admin };
     await rpc('admin_update_player', { p_token: S.token, p_player: id, p_name: pl.name, p_active: pl.active, p_is_admin: pl.is_admin, p_plays: pl.plays, ...patch });
+    players = null;
+    say('prof', 'Uloženo.', true);
+  }
+
+  /* ---------- fokus: po překreslení karty vrátit kurzor na stejné tlačítko ---------- */
+  const KEYS = ['att', 'p', 'cat', 'adm', 'id', 'v', 'share'];
+  const sel = b => 'button' + KEYS.filter(k => k in b.dataset && k !== 'ok').map(k => `[data-${k}="${CSS.escape(b.dataset[k])}"]`).join('');
+  function refocus(box, s) {
+    const el = boxes[box] && (boxes[box].querySelector(s) || boxes[box].querySelector('[role=alertdialog] button, .err, .ok'));
+    if (el) { if (!el.matches('button')) el.tabIndex = -1; el.focus({ preventScroll: true }); }
   }
 
   /* ---------- události ---------- */
@@ -168,66 +214,81 @@
 
   main.addEventListener('click', async e => {
     const b = e.target.closest('button');
-    if (!b || (b.closest('form') && b.getAttribute('type') !== 'button')) return;   // odeslání formulářů řeší událost submit
+    if (!b || b.disabled || (b.closest('form') && b.getAttribute('type') !== 'button')) return;   // odeslání formulářů řeší událost submit
     const box = b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : null;
     if (!box) return;
+    const s = sel(b), kb = e.detail === 0;              // detail 0 = stisk z klávesnice
     note = { box: '', text: '' };
     if (!b.dataset.adm) { reveal = null; pend = null; }
-    b.setAttribute('aria-busy', 'true');                  // vrátí se překreslením karty
+    b.setAttribute('aria-busy', 'true'); b.disabled = true;
     try {
-      if (b.dataset.att) await rpc('set_attendance', { p_token: S.token, p_match: next.date, p_status: b.dataset.att, p_player: +b.dataset.p });
-      else if ('cat' in b.dataset) await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: b.dataset.cat ? +b.dataset.cat : null });
-      else if (b.dataset.v === 'out') { S = null; view = 'main'; localStorage.removeItem('vlci_session'); }
+      if (b.dataset.att) { await rpc('set_attendance', { p_token: S.token, p_match: next.date, p_status: b.dataset.att, p_player: +b.dataset.p }); announce(+b.dataset.p === ov.me.id ? `Uloženo: ${MY[b.dataset.att]}.` : 'Účast uložena.'); }
+      else if ('cat' in b.dataset) { await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: b.dataset.cat ? +b.dataset.cat : null }); announce(b.dataset.cat ? 'Občerstvení zajišťuješ ty.' : 'Občerstvení zrušeno.'); }
+      else if ('share' in b.dataset) await shareLineup();
+      else if (b.dataset.v === 'out') { S = null; loginPin = null; view = 'main'; save(); }
+      else if (b.dataset.v === 'retry') {}
       else if (b.dataset.v) view = b.dataset.v === 'back' ? 'main' : b.dataset.v;
       else if (b.dataset.adm) await adminAction(b);
     } catch (err) { fail(box, err); }
-    if (b.dataset.v === 'out') renderAll();
-    else if (box === 'att') renderAtt();
-    else if (box === 'stats') renderStats();
-    else { renderProf(); if (b.dataset.adm) renderAtt(); }
+    if (b.dataset.v === 'out' || b.dataset.v === 'retry') await renderAll();
+    else if (box === 'att') await renderAtt();
+    else if (box === 'stats') await renderStats();
+    else { await renderProf(); if (b.dataset.adm && b.dataset.ok) renderAtt(); }
+    if (kb || note.text) refocus(box, s);
   });
 
   main.addEventListener('change', async e => {
     if (!e.target.matches('[data-catsel]')) return;
     note = { box: '', text: '' };
-    try { await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: e.target.value ? +e.target.value : null }); } catch (err) { fail('att', err); }
-    renderAtt();
+    try { await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: e.target.value ? +e.target.value : null }); announce('Občerstvení přiděleno.'); } catch (err) { fail('att', err); }
+    await renderAtt();
+    boxes.att.querySelector('[data-catsel]')?.focus();
   });
 
   main.addEventListener('submit', async e => {
     e.preventDefault();
-    const f = e.target, v = n => f.elements[n].value;
-    f.querySelector('button:not([type=button])')?.setAttribute('aria-busy', 'true');
+    const f = e.target, v = n => f.elements[n].value, kind = f.dataset.f;
+    const box = f.closest('#attendance') ? 'att' : 'prof';
+    const btn = f.querySelector('button:not([type=button])');
+    if (btn) { btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
     note = { box: '', text: '' };
     let go = null;
     try {
-      if (f.id === 'f-login') {
-        localStorage.setItem('vlci_last', v('player'));
+      if (kind === 'login') {
+        put('vlci_last', v('player'));
         const r = await rpc('login', { p_player: +v('player'), p_pin: v('pin') });
-        if (r.error) say('prof', MSG[r.error]); else { S = r; view = 'main'; save(); if (!S.must_change) go = '#zapas'; }
-      } else if (f.id === 'f-pin') {
+        if (r.error) say(box, MSG[r.error] || errText(new Error(r.error)));
+        else { S = r; view = 'main'; save(); loginPin = S.must_change ? v('pin') : null; go = S.must_change ? '#profil' : box === 'prof' ? '#zapas' : null; announce('Přihlášeno.'); }
+      } else if (kind === 'pin') {
         if (v('n1') !== v('n2')) say('prof', 'Nové PINy se neshodují.');
-        else { const forced = S.must_change; await rpc('change_pin', { p_token: S.token, p_old: v('old'), p_new: v('n1') }); S.must_change = false; view = 'main'; save(); if (forced) go = '#zapas'; }
-      } else if (f.id === 'f-nick') {
+        else {
+          const forced = S.must_change, old = f.elements.old ? v('old') : loginPin;
+          await rpc('change_pin', { p_token: S.token, p_old: old, p_new: v('n1') });
+          S.must_change = false; loginPin = null; view = 'main'; save(); say('prof', 'PIN změněn.', true); if (forced) go = '#zapas';
+        }
+      } else if (kind === 'nick') {
         const nick = v('nick').trim();
         await rpc('set_nickname', { p_token: S.token, p_nick: nick });
-        S.nickname = nick; save(); say('prof', nick ? 'Přezdívka uložena.' : 'Přezdívka odstraněna.');
-      } else if (f.id === 'f-add') {
+        S.nickname = nick; save(); players = null; say('prof', nick ? 'Přezdívka uložena.' : 'Přezdívka odstraněna.', true);
+      } else if (kind === 'add') {
         const r = await rpc('admin_add_player', { p_token: S.token, p_name: v('name'), p_plays: f.elements.plays.checked });
-        reveal = mk(v('name').trim(), r.pin);
+        reveal = mk(v('name').trim(), r.pin); addOpen = false; players = null;
       }
-    } catch (err) { fail('prof', err); }
-    renderAll();
+    } catch (err) { fail(box, err); }
+    await renderAll();
     if (go) location.hash = go;
+    else if (note.text) refocus(box, '.err, .ok');
   });
 
   document.addEventListener('vlci-tab', e => { tab = e.detail; if (tab === 'statistiky' && data) renderStats(); });
+  document.addEventListener('vlci-refresh', () => { players = null; });
 
   function init() {
     data = window.VLCI_DATA;
     const today = new Date().toLocaleDateString('sv-SE');
     next = (data.next_matches || []).find(m => m.date >= today);
-    if (configured()) renderAll();
+    renderAll();
   }
   if (window.VLCI_DATA) init(); else document.addEventListener('vlci-data', init);
+  if (!configured()) { renderProf(); renderStats(); }
 })();
