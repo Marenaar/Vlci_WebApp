@@ -1,5 +1,19 @@
 [
  {
+  "version": "3.9",
+  "date": "2026-12-02",
+  "title": "Doladění",
+  "new": [
+   "Správa týmu: přejmenování hráče přímo v jeho řádku místo vyskakovacího okna."
+  ],
+  "fix": [
+   "Spodní menu se na telefonech nepřekrývá: popisky jsou na všech šířkách telefonu stejné a mají mezi sebou místo.",
+   "Odkaz Přidat do kalendáře je zarovnaný s textem nad ním.",
+   "Loga sponzorů při načítání neposouvají stránku.",
+   "Delší vysvětlivky se nelámou s jedním osamoceným slovem na konci."
+  ]
+ },
+ {
   "version": "3.8",
   "date": "2026-12-02",
   "title": "Sponzoři",
