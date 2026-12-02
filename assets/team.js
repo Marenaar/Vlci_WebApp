@@ -156,6 +156,7 @@
     if (!box) return;
     note = { box: '', text: '' };
     if (!b.dataset.adm) reveal = null;
+    b.setAttribute('aria-busy', 'true');                  // vrátí se překreslením karty
     try {
       if (b.dataset.att) await rpc('set_attendance', { p_token: S.token, p_match: next.date, p_status: b.dataset.att, p_player: +b.dataset.p });
       else if ('cat' in b.dataset) await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: b.dataset.cat ? +b.dataset.cat : null });
@@ -179,6 +180,7 @@
   main.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, v = n => f.elements[n].value;
+    f.querySelector('button:not([type=button])')?.setAttribute('aria-busy', 'true');
     note = { box: '', text: '' };
     let go = null;
     try {
