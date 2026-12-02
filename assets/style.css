@@ -48,10 +48,12 @@ input[type=checkbox]{min-height:0;width:18px;height:18px}
 .err{margin:0;color:var(--hi);border:1px solid var(--sand);padding:8px 12px;background:var(--tint);font-size:14px}
 .pr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
 .pr.col{flex-direction:column;align-items:flex-start;padding:8px 0}
-.pr.mine{background:var(--tint2);outline:1px solid var(--sand);padding:4px 8px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{font:600 13px 'Inter',sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--field);background:transparent;color:var(--sand);cursor:pointer}
 .seg button:hover{border-color:var(--hi);color:var(--hi)}
+.you{display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
+.seg.big{display:grid;grid-template-columns:repeat(3,1fr)}
+.seg.big button{min-height:52px;font-size:15px}
 .seg button.act{background:var(--sand);color:var(--bg);border-color:var(--sand)}
 .chip.off{color:var(--dim);border-style:dashed;text-decoration:line-through}
 .chip.wait{color:var(--dim);border-color:var(--faint)}
