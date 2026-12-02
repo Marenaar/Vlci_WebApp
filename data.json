@@ -1,5 +1,5 @@
 {
- "source_sync": "2.12.2026 03:48",
+ "source_sync": "2.12.2026 08:48",
  "source_url": "https://www.sipky.org/?region=jmoss&league=83713&page=ligova-skupina",
  "team": {
   "id": 873473,
@@ -245,6 +245,24 @@
  ],
  "history": [
   {
+   "date": "2026-11-29",
+   "time": "15:00",
+   "round": 9,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 874241,
+    "name": "Ex na EX Brno B"
+   },
+   "score": [
+    7,
+    11
+   ],
+   "match_id": 738818
+  },
+  {
    "date": "2026-11-21",
    "time": "15:00",
    "round": 4,
@@ -260,7 +278,7 @@
     8,
     10
    ],
-   "match_id": null
+   "match_id": 732162
   },
   {
    "date": "2026-11-15",
@@ -278,7 +296,97 @@
     7,
     11
    ],
-   "match_id": null
+   "match_id": 736002
+  },
+  {
+   "date": "2026-11-08",
+   "time": "15:00",
+   "round": 6,
+   "home": {
+    "id": 873729,
+    "name": "Warriors"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "score": [
+    10,
+    8
+   ],
+   "match_id": 734466
+  },
+  {
+   "date": "2026-10-25",
+   "time": "15:00",
+   "round": 5,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 872449,
+    "name": "Na Tipálu Brno"
+   },
+   "score": [
+    10,
+    9
+   ],
+   "match_id": 733186
+  },
+  {
+   "date": "2026-10-11",
+   "time": "15:00",
+   "round": 3,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 872961,
+    "name": "DC Štiky Rosice B"
+   },
+   "score": [
+    4,
+    14
+   ],
+   "match_id": 730370
+  },
+  {
+   "date": "2026-09-27",
+   "time": "15:00",
+   "round": 2,
+   "home": {
+    "id": 873217,
+    "name": "Ta tam byla II Brno"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "score": [
+    13,
+    5
+   ],
+   "match_id": 728578
+  },
+  {
+   "date": "2026-09-20",
+   "time": "15:00",
+   "round": 1,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 874753,
+    "name": "Pacienti"
+   },
+   "score": [
+    5,
+    13
+   ],
+   "match_id": 727554
   }
  ]
 }
