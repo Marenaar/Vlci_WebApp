@@ -1,5 +1,16 @@
 [
  {
+  "version": "3.5",
+  "date": "2026-12-02",
+  "title": "Doladění vzhledu",
+  "fix": [
+   "Tlačítka, přepínače a menu reagují na najetí myší a při ovládání klávesnicí je vidět, kde jsi.",
+   "Při ukládání tlačítko zešedne, aby bylo jasné, že se něco děje.",
+   "Štítky DOMA, VENKU, Výhra a Prohra mají jednotnou velikost; historie má výsledek vpravo.",
+   "Čísla v tabulce a statistikách jsou zarovnaná pod sebou."
+  ]
+ },
+ {
   "version": "3.4",
   "date": "2026-12-02",
   "title": "Kompletní historie",
