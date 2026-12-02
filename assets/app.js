@@ -15,7 +15,7 @@ const announce = t => { const l = $('#live'); if (l) { l.textContent = ''; setTi
 const syncCz = s => { const m = /(\d+)\.(\d+)\.\d{4}\s+(\d+):(\d+)/.exec(s || ''); return m ? `${+m[1]}. ${+m[2]}. v ${+m[3]}:${m[4]}` : esc(s || ''); };
 
 /* ---------- záložky (hash: #zapas #tabulka #historie #statistiky #profil) ---------- */
-const TABS = ['zapas', 'tabulka', 'historie', 'statistiky', 'profil', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu
+const TABS = ['zapas', 'tabulka', 'historie', 'statistiky', 'sponzori', 'profil', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu
 let prevTab = 'zapas';
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
@@ -111,6 +111,22 @@ function loadData() {
     });
 }
 
+/* ---------- sponzoři (sponzori.json: name, logo, url, text) ---------- */
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+function renderSponsors(list) {
+  const items = (Array.isArray(list) ? list : []).filter(s => s && s.name);
+  $('#sponsors').innerHTML = '<h2 class="h">Sponzoři</h2>' + (items.length
+    ? '<p class="dim">Děkujeme všem, kdo Vlky podporují.</p><div class="sp-list">' + items.map(s => {
+        const url = safeUrl(s.url), inner = `${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : `<span class="sp-mono" aria-hidden="true">${esc(s.name.trim()[0])}</span>`}
+          <span class="sp-txt"><b>${esc(s.name)}</b>${s.text ? `<small>${esc(s.text)}</small>` : ''}${url ? `<small class="sp-url">${esc(host(url))}</small>` : ''}</span>`;
+        return url ? `<a class="sp" href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="sp">${inner}</div>`;
+      }).join('') + '</div>'
+    : '<p>Sponzory brzy doplníme.</p><p class="dim">Chcete Vlky podpořit? Ozvěte se kapitánovi týmu.</p>');
+}
+const loadSponsors = () => fetch('sponzori.json', { cache: 'no-cache' }).then(r => r.json()).then(renderSponsors)
+  .catch(() => { $('#sponsors').innerHTML = '<h2 class="h">Sponzoři</h2><p class="err" role="alert">Seznam sponzorů se nepodařilo načíst.</p><button class="b" data-reload>Zkusit znovu</button>'; });
+
 /* ---------- obnovení (tlačítko v hlavičce, návrat do appky) ---------- */
 let lastLoad = Date.now(), busy = false;
 async function refresh(manual) {
@@ -124,6 +140,7 @@ async function refresh(manual) {
     if (log) renderLog(log);
     document.dispatchEvent(new Event('vlci-refresh'));                           // team.js zahodí uložený seznam hráčů
     const ok = await loadData();                                                 // vlci-data pak překreslí docházku a profil
+    loadSponsors();
     lastLoad = Date.now();
     if (manual) announce(ok ? 'Data obnovena.' : 'Obnovení se nepovedlo.');
   } finally {
@@ -153,3 +170,4 @@ document.addEventListener('click', e => {
 
 loadLog().then(renderLog).catch(() => {});
 loadData();
+loadSponsors();

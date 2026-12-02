@@ -98,3 +98,15 @@ a.b{display:inline-flex;align-items:center;justify-content:center;text-decoratio
 /* seznam verzí */
 .ver{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .ver ul{margin:0;padding-left:18px}.ver li{margin:3px 0}
+
+/* sponzoři */
+.sp-list{display:flex;flex-direction:column}
+.sp{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line);color:var(--sand);text-decoration:none;min-height:72px}
+a.sp:hover b{color:var(--hi);text-decoration:underline;text-underline-offset:3px}
+.sp img,.sp-mono{width:56px;height:56px;flex:none;object-fit:contain;background:var(--bg);border:1px solid var(--edge)}
+.sp-mono{display:grid;place-items:center;font:700 24px 'Cinzel',serif;color:var(--dim)}
+.sp-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sp-txt small{color:var(--dim);font-size:13px}
+.sp-url{overflow-wrap:anywhere}
+@media (max-width:420px){.nav a{font-size:11px;letter-spacing:0}}
+@media (max-width:380px){.nav a{font-size:12px;text-transform:none}}
