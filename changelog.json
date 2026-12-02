@@ -1,5 +1,17 @@
 [
  {
+  "version": "3.6",
+  "date": "2026-12-02",
+  "title": "Rychlejší potvrzení účasti",
+  "new": [
+   "Tvoje účast: tři velká tlačítka Hraju / Nehraju / Nevím hned nahoře v kartě Docházka, pod nimi soupiska týmu."
+  ],
+  "fix": [
+   "Při přihlášení už není předvybrané cizí jméno; při chybě appka hlásí, že jméno a PIN k sobě nesedí.",
+   "Správce musí potvrdit nový PIN, změnu práv správce i vyřazení hráče."
+  ]
+ },
+ {
   "version": "3.5",
   "date": "2026-12-02",
   "title": "Doladění vzhledu",
