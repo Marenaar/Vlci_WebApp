@@ -1,5 +1,23 @@
 [
  {
+  "version": "3.7",
+  "date": "2026-12-02",
+  "title": "Obnovení a přehlednější docházka",
+  "new": [
+   "Tlačítko Obnovit v hlavičce načte čerstvá data, docházku a případně novou verzi appky. Po návratu do appky se data obnoví i sama.",
+   "Přihlášení přímo v kartě Docházka, bez přepínání na Profil.",
+   "Přidat do kalendáře u příštího zápasu a Sdílet sestavu do WhatsAppu.",
+   "Když se data nepodaří načíst, appka ukáže poslední uložená a nabídne Zkusit znovu."
+  ],
+  "fix": [
+   "Stavy docházky mají všude stejné názvy: Hraje, Nehraje, Možná, Bez odpovědi.",
+   "Potvrzení a chyby se od sebe liší a chybové hlášky jsou česky a srozumitelně.",
+   "Při změně úvodního PINu se už nemusí znovu zadávat ten, kterým ses právě přihlásil, a jde se odhlásit.",
+   "Správa týmu: u každého hráče jen tlačítko Upravit, přidání hráče je schované pod + Přidat hráče.",
+   "Větší odpočet do zápasu, čitelnější popisky, vysvětlivky v tabulce a celé názvy týmů."
+  ]
+ },
+ {
   "version": "3.6",
   "date": "2026-12-02",
   "title": "Rychlejší potvrzení účasti",
