@@ -23,7 +23,9 @@ class Tables(HTMLParser):
         elif tag == "tr":
             self.stack[-1].append([])
         elif tag in ("td", "th") and self.stack[-1]:
-            self.stack[-1][-1].append({"t": "", "links": [], "a": ""})
+            a = dict(attrs)
+            span = int(a["colspan"]) if (a.get("colspan") or "").isdigit() else 1
+            self.stack[-1][-1].append({"t": "", "links": [], "a": "", "span": span})
         elif tag == "a" and self.stack[-1] and self.stack[-1][-1]:
             cell = self.stack[-1][-1][-1]
             href = dict(attrs).get("href")
@@ -32,6 +34,10 @@ class Tables(HTMLParser):
             self.a_cell = cell if not cell["a"] else None
         elif tag == "br":
             self.handle_data(" ")
+        if self.stack and self.stack[-1] and self.stack[-1][-1]:
+            m = re.search(r"league_match_detail\(this,\s*'(\d+)'", dict(attrs).get("onclick") or "")
+            if m:
+                self.stack[-1][-1][-1]["links"].append("league_match=" + m.group(1))
 
     def handle_endtag(self, tag):
         if tag == "a":
@@ -129,34 +135,58 @@ def team_name(cell):
     return re.sub(r"\s+", " ", cell["a"]).strip() or clean(cell)
 
 
+def columns(row):
+    """Index sloupců s ohledem na colspan: [(první sloupec, buňka)]."""
+    out, pos = [], 0
+    for c in row:
+        out.append((pos, c))
+        pos += c.get("span", 1)
+    return out
+
+
 def parse_results(html):
-    """Odehraná utkání: tabulka s Datum, Domácí, Skóre (nebo Výsledek), Hosté."""
+    """Odehraná utkání. Hlavička tabulky nemusí být na prvním řádku (na stránce družstva je
+    nad ní název ligy), skóre bývá rozdělené do 3 buněk (colspan) a čas může být až na
+    následujícím řádku (pod datem)."""
+    keys = ("Datum", "Čas", "Kolo", "Domácí", "Hosté", "Skóre", "Výsledek")
     out = []
     for t in tables(html):
-        head = [clean(c) for c in t[0]]
-        idx = {}
-        for i, h in enumerate(head):
-            for k in ("Datum", "Čas", "Kolo", "Domácí", "Hosté", "Skóre", "Výsledek"):
-                if h.startswith(k):
-                    idx.setdefault(k, i)
-        sc = idx.get("Skóre", idx.get("Výsledek"))
-        if sc is None or not {"Datum", "Domácí", "Hosté"} <= idx.keys():
+        for hi, hrow in enumerate(t[:3]):
+            idx = {}
+            for pos, c in columns(hrow):
+                h = clean(c)
+                for k in keys:
+                    if h.startswith(k):
+                        idx.setdefault(k, (pos, c.get("span", 1)))
+            if {"Datum", "Domácí", "Hosté"} <= idx.keys() and ("Skóre" in idx or "Výsledek" in idx):
+                break
+        else:
             continue
-        for r in t[1:]:
-            if len(r) <= max(idx.values()):
+        sc = idx.get("Skóre", idx.get("Výsledek"))
+        rows = t[hi + 1:]
+        for ri, r in enumerate(rows):
+            cols = columns(r)
+            at = lambda k: next((c for p, c in cols if p == idx[k][0]), None)
+            span = lambda a, n: " ".join(clean(c) for p, c in cols if a <= p < a + n)
+            date, home, away = at("Datum"), at("Domácí"), at("Hosté")
+            if not (date and home and away):
                 continue
-            d = re.match(r"(\d+)\.(\d+)\.(\d{4})", clean(r[idx["Datum"]]))
-            score = re.search(r"(\d+)\s*:\s*(\d+)", clean(r[sc]))
+            d = re.match(r"(\d+)\.(\d+)\.(\d{4})", clean(date))
+            score = re.search(r"(\d+)\s*:\s*(\d+)", span(*sc))
             if not d or not score:
                 continue
-            tm = re.search(r"(\d+):(\d+)", clean(r[idx["Čas"]])) if "Čas" in idx else None
+            tm = None
+            if "Čas" in idx and at("Čas"):
+                tm = re.search(r"(\d+):(\d+)", clean(at("Čas")))
+            if not tm and ri + 1 < len(rows) and rows[ri + 1]:   # čas pod datem na dalším řádku
+                tm = re.fullmatch(r"(\d+):(\d+)", clean(rows[ri + 1][0]))
             mid = next((link_id(c, "league_match") for c in r if link_id(c, "league_match")), None)
             out.append({
                 "date": f"{d.group(3)}-{int(d.group(2)):02d}-{int(d.group(1)):02d}",
                 "time": f"{int(tm.group(1)):02d}:{tm.group(2)}" if tm else "00:00",
-                "round": num(clean(r[idx["Kolo"]])) if "Kolo" in idx else 0,
-                "home": {"id": link_id(r[idx["Domácí"]], "league_team"), "name": team_name(r[idx["Domácí"]])},
-                "away": {"id": link_id(r[idx["Hosté"]], "league_team"), "name": team_name(r[idx["Hosté"]])},
+                "round": num(clean(at("Kolo"))) if "Kolo" in idx and at("Kolo") else 0,
+                "home": {"id": link_id(home, "league_team"), "name": team_name(home)},
+                "away": {"id": link_id(away, "league_team"), "name": team_name(away)},
                 "score": [int(score.group(1)), int(score.group(2))],
                 "match_id": mid,
             })
