@@ -2,6 +2,14 @@
  {
   "version": "3.9",
   "date": "2026-12-02",
+  "title": "První sponzor",
+  "new": [
+   "Mezi sponzory Vlků přibyla firma MEDIA EFEKT, s.r.o."
+  ]
+ },
+ {
+  "version": "3.9",
+  "date": "2026-12-02",
   "title": "Doladění",
   "new": [
    "Správa týmu: přejmenování hráče přímo v jeho řádku místo vyskakovacího okna."
