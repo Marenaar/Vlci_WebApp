@@ -10,7 +10,7 @@ header img{mix-blend-mode:lighten}
 .h{font-family:'Cinzel',serif;letter-spacing:.08em;text-transform:uppercase;color:var(--sand);margin:0;font-weight:700}
 h1.h{font-size:30px}h2.h{font-size:16px}
 .lab{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0}
-.dim{color:var(--dim);font-size:13px;margin:0}
+.dim{color:var(--dim);font-size:13px;margin:0;text-wrap:pretty}
 .card{border:1px solid var(--edge);background:var(--card);padding:18px;display:flex;flex-direction:column;gap:10px}
 .card p{margin:0}
 .card.hi{border-color:var(--sand)}
@@ -45,12 +45,13 @@ input[type=checkbox]{min-height:0;width:18px;height:18px}
 .b.ghost{background:transparent;color:var(--sand)}
 .b.ghost:hover{background:var(--tint);color:var(--hi);border-color:var(--hi)}
 [aria-busy=true]{opacity:.6;cursor:progress}
-.lnk{font:inherit;font-size:14px;background:none;border:0;padding:6px 2px;color:var(--sand);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;align-self:flex-start}
+.lnk{font:inherit;font-size:14px;background:none;border:0;padding:6px 0;color:var(--sand);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px;align-self:flex-start}
 .lnk:hover{color:var(--hi)}
 .err{margin:0;color:var(--hi);border:1px solid var(--sand);padding:8px 12px;background:var(--tint);font-size:14px}
 .err .lnk{min-height:0;padding:0}
 .ok{margin:0;color:var(--sand);border:1px dashed var(--field);padding:8px 12px;font-size:14px}
 .pr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.pr:not(.col)>.seg{margin-left:auto}
 .pr.col{flex-direction:column;align-items:flex-start;padding:8px 0}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{font:600 13px 'Inter',sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--field);background:transparent;color:var(--sand);cursor:pointer}
@@ -80,6 +81,8 @@ button:disabled{cursor:progress}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rev{border:1px solid var(--sand);padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--tint2)}
 .rev p{margin:0}.pin{font:700 26px 'Cinzel',serif;letter-spacing:.2em}
+/* přejmenování hráče přímo v řádku */
+.ren{flex-direction:row;align-items:flex-end;gap:6px;flex-wrap:wrap}.ren label{flex:1 1 180px}.ren .b{flex:none}
 
 /* záložky a spodní menu */
 [hidden]{display:none!important}
@@ -108,5 +111,5 @@ a.sp:hover b{color:var(--hi);text-decoration:underline;text-underline-offset:3px
 .sp-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .sp-txt small{color:var(--dim);font-size:13px}
 .sp-url{overflow-wrap:anywhere}
-@media (max-width:420px){.nav a{font-size:11px;letter-spacing:0}}
-@media (max-width:380px){.nav a{font-size:12px;text-transform:none}}
+/* telefony: 6 položek se ve verzálkách nevejde (při 430 px se popisky téměř dotýkají) */
+@media (max-width:480px){.nav a{letter-spacing:0;text-transform:none}}

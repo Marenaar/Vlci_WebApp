@@ -118,7 +118,7 @@ function renderSponsors(list) {
   const items = (Array.isArray(list) ? list : []).filter(s => s && s.name);
   $('#sponsors').innerHTML = '<h2 class="h">Sponzoři</h2>' + (items.length
     ? '<p class="dim">Děkujeme všem, kdo Vlky podporují.</p><div class="sp-list">' + items.map(s => {
-        const url = safeUrl(s.url), inner = `${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : `<span class="sp-mono" aria-hidden="true">${esc(s.name.trim()[0])}</span>`}
+        const url = safeUrl(s.url), inner = `${s.logo ? `<img src="${esc(s.logo)}" alt="" width="56" height="56" loading="lazy">` : `<span class="sp-mono" aria-hidden="true">${esc(s.name.trim()[0])}</span>`}
           <span class="sp-txt"><b>${esc(s.name)}</b>${s.text ? `<small>${esc(s.text)}</small>` : ''}${url ? `<small class="sp-url">${esc(host(url))}</small>` : ''}</span>`;
         return url ? `<a class="sp" href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="sp">${inner}</div>`;
       }).join('') + '</div>'

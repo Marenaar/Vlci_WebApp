@@ -18,7 +18,7 @@
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
   let S = JSON.parse(get('vlci_session') || 'null');
-  let data, next, ov, adm, players = null, reveal = null, pend = null, open = null, addOpen = false, loginPin = null;
+  let data, next, ov, adm, players = null, reveal = null, pend = null, open = null, ren = null, addOpen = false, loginPin = null;
   let view = 'main', note = { box: '', text: '', ok: false };
   let tab = (location.hash || '#zapas').slice(1);
 
@@ -167,6 +167,8 @@
         ${isOpen ? `<div class="seg"><button data-adm="rename" data-id="${x.id}">Přejmenovat</button><button data-adm="plays" data-id="${x.id}">${x.plays ? 'Nehraje v zápasech' : 'Hraje v zápasech'}</button>
         <button data-adm="pin" data-id="${x.id}">Nový PIN</button><button data-adm="admin" data-id="${x.id}">${x.is_admin ? 'Odebrat správce' : 'Udělat správcem'}</button>
         <button data-adm="active" data-id="${x.id}">${x.active ? 'Vyřadit' : 'Vrátit do týmu'}</button></div>` : ''}
+        ${ren === x.id ? `<form data-f="ren" data-id="${x.id}" class="rev ren"><label>Nové jméno<input name="name" maxlength="60" value="${E(x.name)}" required></label>
+        <button class="b">Uložit</button><button type="button" class="b ghost" data-adm="cancel" data-id="${x.id}">Zrušit</button></form>` : ''}
         ${pend && pend.id === x.id ? confirmBox(pend.a, x) : ''}</div>`;
     }).join('');
     show('prof', `<div class="top"><h2 class="h">Správa týmu</h2><button class="lnk tall" data-v="back">Zpět</button></div>${noteHtml('prof')}${r}${add}${rows}`);
@@ -190,12 +192,13 @@
     const a = b.dataset.adm, id = +b.dataset.id, pl = adm.find(x => x.id === id);
     if (a === 'copy') { await navigator.clipboard.writeText(reveal.text); say('prof', 'Zpráva zkopírována, stačí ji vložit do WhatsAppu nebo SMS.', true); return; }
     if (a === 'add') { addOpen = !addOpen; return; }
-    if (a === 'open') { open = open === id ? null : id; pend = null; return; }
-    if (a === 'cancel') { pend = null; return; }
+    if (a === 'open') { open = open === id ? null : id; pend = null; ren = null; return; }
+    if (a === 'cancel') { pend = null; ren = null; return; }
+    if (a === 'rename') { ren = id; pend = null; return; }
     if (RISKY[a] && RISKY[a](pl) && !b.dataset.ok) { pend = { a, id }; return; }
-    pend = null;
+    pend = null; ren = null;
     if (a === 'pin') { const r = await rpc('admin_reset_pin', { p_token: S.token, p_player: id }); reveal = mk(pl.name, r.pin); return; }
-    const patch = a === 'rename' ? { p_name: prompt('Nové jméno', pl.name) || pl.name } : a === 'active' ? { p_active: !pl.active } : a === 'plays' ? { p_plays: !pl.plays } : { p_is_admin: !pl.is_admin };
+    const patch = a === 'active' ? { p_active: !pl.active } : a === 'plays' ? { p_plays: !pl.plays } : { p_is_admin: !pl.is_admin };
     await rpc('admin_update_player', { p_token: S.token, p_player: id, p_name: pl.name, p_active: pl.active, p_is_admin: pl.is_admin, p_plays: pl.plays, ...patch });
     players = null;
     say('prof', 'Uloženo.', true);
@@ -234,7 +237,9 @@
     else if (box === 'att') await renderAtt();
     else if (box === 'stats') await renderStats();
     else { await renderProf(); if (b.dataset.adm && b.dataset.ok) renderAtt(); }
-    if (kb || note.text) refocus(box, s);
+    const ri = b.dataset.adm === 'rename' && boxes.prof.querySelector('[data-f=ren] input');
+    if (ri) { ri.focus(); ri.select(); }
+    else if (kb || note.text) refocus(box, b.dataset.adm === 'cancel' ? `[data-adm="open"][data-id="${b.dataset.id}"]` : s);
   });
 
   main.addEventListener('change', async e => {
@@ -270,6 +275,13 @@
         const nick = v('nick').trim();
         await rpc('set_nickname', { p_token: S.token, p_nick: nick });
         S.nickname = nick; save(); players = null; say('prof', nick ? 'Přezdívka uložena.' : 'Přezdívka odstraněna.', true);
+      } else if (kind === 'ren') {
+        const pl = adm.find(x => x.id === +f.dataset.id), name = v('name').trim();
+        if (name && name !== pl.name) {
+          await rpc('admin_update_player', { p_token: S.token, p_player: pl.id, p_name: name, p_active: pl.active, p_is_admin: pl.is_admin, p_plays: pl.plays });
+          players = null; say('prof', 'Jméno změněno.', true);
+        }
+        ren = null;
       } else if (kind === 'add') {
         const r = await rpc('admin_add_player', { p_token: S.token, p_name: v('name'), p_plays: f.elements.plays.checked });
         reveal = mk(v('name').trim(), r.pin); addOpen = false; players = null;
