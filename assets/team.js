@@ -5,14 +5,14 @@
   const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const dn = p => p.nickname || p.name;                 // zobrazované jméno: přezdívka, jinak jméno
   const MSG = {
-    bad_login: 'Špatný PIN.', locked: 'Příliš mnoho pokusů, zkus to za 15 minut.',
+    bad_login: 'Jméno a PIN k sobě nesedí.', locked: 'Příliš mnoho pokusů, zkus to za 15 minut.',
     bad_old: 'Starý PIN nesedí.', same_pin: 'Nový PIN musí být jiný než starý.',
     bad_pin_format: 'PIN musí mít přesně 6 číslic.', forbidden: 'Na tohle nemáš oprávnění.',
     taken: 'Občerstvení už má někdo jiný.', self: 'Sám sobě tohle změnit nejde.', bad_nick: 'Přezdívka může mít nejvýše 24 znaků.'
   };
   const HEAD = { att: '<h2 class="h">Docházka a občerstvení</h2>', prof: '<h2 class="h">Profil</h2>', stats: '<h2 class="h">Statistiky docházky</h2>' };
   let S = JSON.parse(localStorage.getItem('vlci_session') || 'null');
-  let data, next, ov, adm, reveal = null, view = 'main', note = { box: '', text: '' };
+  let data, next, ov, adm, reveal = null, pend = null, view = 'main', note = { box: '', text: '' };
   let tab = (location.hash || '#zapas').slice(1);
 
   const save = () => localStorage.setItem('vlci_session', JSON.stringify(S));
@@ -57,13 +57,15 @@
     const att = Object.fromEntries(ov.attendance.filter(a => a.match === key).map(a => [a.player, a.status]));
     const cnt = s => ov.players.filter(p => att[p.id] === s).length;
     const wait = ov.players.length - cnt('yes') - cnt('no') - cnt('maybe');
-    const rows = ov.players.map(p => {
-      const st = att[p.id], mine = p.id === me.id;
-      const lab = mine ? { yes: 'Hraju', no: 'Nehraju', maybe: 'Nevím' } : { yes: 'Hraje', no: 'Ne', maybe: '?' };
-      const ctl = (mine || me.is_admin)
+    const mySt = att[me.id], inTeam = ov.players.some(p => p.id === me.id);
+    const mine = inTeam ? `<div class="you"><h3 class="h sm">Tvoje účast</h3><div class="seg big">${[['yes', 'Hraju'], ['no', 'Nehraju'], ['maybe', 'Nevím']].map(([s, l]) =>
+      `<button data-att="${s}" data-p="${me.id}" class="${mySt === s ? 'act' : ''}" aria-pressed="${mySt === s}">${l}</button>`).join('')}</div></div>` : '';
+    const rows = ov.players.filter(p => p.id !== me.id).map(p => {
+      const st = att[p.id], lab = { yes: 'Hraje', no: 'Ne', maybe: '?' };
+      const ctl = me.is_admin
         ? `<div class="seg">${['yes', 'no', 'maybe'].map(s => `<button data-att="${s}" data-p="${p.id}" class="${st === s ? 'act' : ''}" aria-pressed="${st === s}">${lab[s]}</button>`).join('')}</div>`
         : `<span class="chip ${st === 'yes' ? 'on' : st === 'no' ? 'off' : 'wait'}">${st === 'yes' ? 'Hraje' : st === 'no' ? 'Nehraje' : st === 'maybe' ? 'Možná' : 'Čeká'}</span>`;
-      return `<div class="pr ${mine ? 'mine' : ''}"><span title="${E(p.name)}">${E(dn(p))}${mine ? ' (ty)' : ''}</span>${ctl}</div>`;
+      return `<div class="pr"><span title="${E(p.name)}">${E(dn(p))}</span>${ctl}</div>`;
     }).join('');
     const c = ov.catering.find(x => x.match === key);
     const cat = home
@@ -71,7 +73,7 @@
           ${!c ? `<button class="b" data-cat="${me.id}">Beru to</button>` : c.player === me.id ? '<button class="b ghost" data-cat="">Zrušit</button>' : ''}</div>
         ${me.is_admin ? `<label class="dim">Přidělit (správce)<select data-catsel><option value="">nikdo</option>${ov.players.map(p => `<option value="${p.id}" ${c && c.player === p.id ? 'selected' : ''}>${E(dn(p))}</option>`).join('')}</select></label>` : ''}`
       : '<p class="dim">Venkovní zápas, občerstvení se neřeší.</p>';
-    show('att', `${HEAD.att}<p class="dim">${next.date.split('-').reverse().map(Number).join('. ')} · ${cnt('yes')} hrají · ${cnt('no')} ne · ${cnt('maybe')} možná · ${wait} čeká</p>${noteHtml('att')}${rows}${cat}`);
+    show('att', `${HEAD.att}${noteHtml('att')}${mine}<h3 class="h sm">Tým</h3><p class="dim">${next.date.split('-').reverse().map(Number).join('. ')} · ${cnt('yes')} hrají · ${cnt('no')} ne · ${cnt('maybe')} možná · ${wait} čeká</p>${rows}${cat}`);
   }
 
   /* ---------- karta Statistiky: docházka ---------- */
@@ -104,7 +106,7 @@
   async function loginView() {
     const list = await rpc('player_list'), last = localStorage.getItem('vlci_last');
     show('prof', `${HEAD.prof}<p class="dim">Přihlas se svým jménem a PINem.</p>${noteHtml('prof')}
-      <form id="f-login"><label>Jméno<select name="player" required>${list.map(p => `<option value="${p.id}" ${String(p.id) === last ? 'selected' : ''}>${E(p.nickname ? `${p.nickname} (${p.name})` : p.name)}</option>`).join('')}</select></label>
+      <form id="f-login"><label>Jméno<select name="player" required><option value="" disabled ${list.some(p => String(p.id) === last) ? '' : 'selected'}>Vyber své jméno</option>${list.map(p => `<option value="${p.id}" ${String(p.id) === last ? 'selected' : ''}>${E(p.nickname ? `${p.nickname} (${p.name})` : p.name)}</option>`).join('')}</select></label>
       <label>PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label>
       <button class="b">Přihlásit</button></form>`);
   }
@@ -130,10 +132,22 @@
     const rows = adm.map(x => `<div class="pr col"><span>${E(x.name)}${x.nickname ? ` „${E(x.nickname)}“` : ''} <small class="dim">${[x.is_admin ? 'správce' : '', x.plays ? '' : 'nehraje', x.active ? '' : 'vyřazen', x.must_change ? 'čeká na změnu PINu' : ''].filter(Boolean).join(' · ')}</small></span>
       <div class="seg"><button data-adm="pin" data-id="${x.id}">Nový PIN</button><button data-adm="rename" data-id="${x.id}">Přejmenovat</button>
       <button data-adm="active" data-id="${x.id}">Aktivní: ${x.active ? 'ano' : 'ne'}</button><button data-adm="plays" data-id="${x.id}">Hráč: ${x.plays ? 'ano' : 'ne'}</button>
-      <button data-adm="admin" data-id="${x.id}">Správce: ${x.is_admin ? 'ano' : 'ne'}</button></div></div>`).join('');
+      <button data-adm="admin" data-id="${x.id}">Správce: ${x.is_admin ? 'ano' : 'ne'}</button></div>${pend && pend.id === x.id ? confirmBox(pend.a, x) : ''}</div>`).join('');
     show('prof', `<div class="top"><h2 class="h">Správa týmu</h2><button class="lnk" data-v="back">Zpět</button></div>${noteHtml('prof')}${r}${rows}
       <form id="f-add"><label>Nový hráč<input name="name" maxlength="60" placeholder="Jméno a příjmení" required></label>
       <label class="chk"><input type="checkbox" name="plays" checked> hraje v zápasech</label><button class="b">Přidat a vygenerovat PIN</button></form>`);
+  }
+
+  // Akce, které nejdou snadno vrátit, se potvrzují přímo v řádku hráče.
+  const RISKY = {
+    pin: x => [`${x.name}: vygenerovat nový PIN? Současný přestane platit a hráč bude odhlášen.`, 'Vygenerovat PIN'],
+    admin: x => x.is_admin ? [`${x.name}: odebrat práva správce?`, 'Odebrat práva'] : [`${x.name}: udělat správcem? Bude moct spravovat hráče a PINy.`, 'Udělat správcem'],
+    active: x => x.active ? [`${x.name}: vyřadit z týmu? Zmizí z docházky a bude odhlášen.`, 'Vyřadit'] : null
+  };
+  function confirmBox(a, x) {
+    const [q, yes] = RISKY[a](x);
+    return `<div class="rev" role="alertdialog" aria-label="Potvrzení"><p>${E(q)}</p><div class="seg">
+      <button class="act" data-adm="${a}" data-id="${x.id}" data-ok="1">${yes}</button><button data-adm="cancel">Zrušit</button></div></div>`;
   }
 
   const mk = (name, pin) => ({ name, pin, text: `Ahoj ${name}, tvůj PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, v nabídce Profil vyber své jméno, přihlas se a PIN si změň.` });
@@ -141,6 +155,9 @@
   async function adminAction(b) {
     const a = b.dataset.adm, id = +b.dataset.id, pl = adm.find(x => x.id === id);
     if (a === 'copy') { await navigator.clipboard.writeText(reveal.text); say('prof', 'Zpráva zkopírována, stačí ji vložit do WhatsAppu nebo SMS.'); return; }
+    if (a === 'cancel') { pend = null; return; }
+    if (RISKY[a] && RISKY[a](pl) && !b.dataset.ok) { pend = { a, id }; return; }
+    pend = null;
     if (a === 'pin') { const r = await rpc('admin_reset_pin', { p_token: S.token, p_player: id }); reveal = mk(pl.name, r.pin); return; }
     const patch = a === 'rename' ? { p_name: prompt('Nové jméno', pl.name) || pl.name } : a === 'active' ? { p_active: !pl.active } : a === 'plays' ? { p_plays: !pl.plays } : { p_is_admin: !pl.is_admin };
     await rpc('admin_update_player', { p_token: S.token, p_player: id, p_name: pl.name, p_active: pl.active, p_is_admin: pl.is_admin, p_plays: pl.plays, ...patch });
@@ -155,7 +172,7 @@
     const box = b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : null;
     if (!box) return;
     note = { box: '', text: '' };
-    if (!b.dataset.adm) reveal = null;
+    if (!b.dataset.adm) { reveal = null; pend = null; }
     b.setAttribute('aria-busy', 'true');                  // vrátí se překreslením karty
     try {
       if (b.dataset.att) await rpc('set_attendance', { p_token: S.token, p_match: next.date, p_status: b.dataset.att, p_player: +b.dataset.p });
