@@ -9,7 +9,7 @@
     bad_old: 'Dosavadní PIN nesedí.', same_pin: 'Nový PIN musí být jiný než ten dosavadní.',
     bad_pin_format: 'PIN musí mít přesně 6 číslic.', forbidden: 'Na tohle nemáš oprávnění.',
     taken: 'Občerstvení už zajišťuje někdo jiný.', self: 'Sám sobě tohle změnit nejde.', bad_nick: 'Přezdívka může mít nejvýše 24 znaků.',
-    bad_name: 'Vyplň jméno.', must_change: 'Nejdřív si změň úvodní PIN.'
+    bad_name: 'Vyplň jméno.', must_change: 'Nejdřív si změň dočasný PIN.'
   };
   // Jeden slovník stavů docházky všude (vlastní tlačítka jsou v 1. osobě).
   const ST = { yes: 'Hraje', no: 'Nehraje', maybe: 'Možná' }, MY = { yes: 'Hraju', no: 'Nehraju', maybe: 'Možná' }, NONE = 'Bez odpovědi';
@@ -69,7 +69,7 @@
     if (!next) return show('att', HEAD.att + '<p class="dim">Zatím není vypsaný další zápas.</p>');
     try {
       if (!S) return show('att', `${HEAD.att}<p class="dim">Přihlas se a potvrď, jestli v ${dateCz(next.date)} hraješ.</p>${noteHtml('att')}${await loginForm('att')}`);
-      if (S.must_change) return show('att', `${HEAD.att}<p class="dim">Nejdřív si změň úvodní PIN.</p><a class="b" href="#profil">Změnit PIN</a>`);
+      if (S.must_change) return show('att', `${HEAD.att}<p class="dim">Nejdřív si změň dočasný PIN.</p><a class="b" href="#profil">Změnit PIN</a>`);
       ov = await rpc('overview', { p_token: S.token }); attView();
     } catch (e) { await authFail(e, 'att'); }
   }
@@ -115,7 +115,7 @@
   async function renderStats() {
     if (!configured()) return show('stats', HEAD.stats + '<p class="dim">Připravujeme.</p>');
     if (!S) return show('stats', HEAD.stats + '<p class="dim">Statistiky docházky vidí přihlášení hráči.</p><a class="b" href="#profil">Přihlásit se</a>');
-    if (S.must_change) return show('stats', HEAD.stats + '<p class="dim">Nejdřív si změň úvodní PIN.</p><a class="b" href="#profil">Změnit PIN</a>');
+    if (S.must_change) return show('stats', HEAD.stats + '<p class="dim">Nejdřív si změň dočasný PIN.</p><a class="b" href="#profil">Změnit PIN</a>');
     try {
       const r = await rpc('attendance_stats', { p_token: S.token }), m = r.matches;
       if (!m) return show('stats', HEAD.stats + '<p class="dim">Statistiky se začnou počítat po prvním odehraném zápase, u kterého se vyplňovala docházka.</p>');
@@ -148,14 +148,16 @@
 
   function pinView() {
     const forced = S.must_change, f = (n, l, ac) => `<label>${l}<input name="${n}" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="${ac}" required></label>`;
-    show('prof', `${HEAD.prof}<h3 class="h sm">Změna PINu</h3><p class="dim">${forced ? 'Při prvním přihlášení si zvol vlastní 6místný PIN.' : 'Zvol nový 6místný PIN.'}</p>${noteHtml('prof')}
-      <form data-f="pin">${forced && loginPin ? '' : f('old', 'Dosavadní PIN', 'current-password')}${f('n1', 'Nový PIN', 'new-password')}${f('n2', 'Nový PIN znovu', 'new-password')}
+    show('prof', `${HEAD.prof}<h3 class="h sm">Změna PINu</h3><p class="dim">${forced ? 'Přihlásil ses dočasným PINem od kapitána. Než budeš pokračovat, zvol si vlastní 6místný PIN.' : 'Zvol nový 6místný PIN.'}</p>${noteHtml('prof')}
+      <form data-f="pin">${forced && loginPin ? '' : f('old', forced ? 'Dočasný PIN od kapitána' : 'Dosavadní PIN', 'current-password')}${f('n1', 'Nový PIN', 'new-password')}${f('n2', 'Nový PIN znovu', 'new-password')}
       <button class="b">Uložit PIN</button>${forced ? '<button type="button" class="b ghost" data-v="out">Odhlásit</button>' : '<button type="button" class="b ghost" data-v="back">Zpět</button>'}</form>`);
   }
 
   function adminView() {
-    const r = reveal ? `<div class="rev"><p>PIN pro <b>${E(reveal.name)}</b>: <b class="pin">${E(reveal.pin)}</b></p>
-      <button class="b" data-adm="copy">Zkopírovat zprávu</button><p class="dim">Zobrazuje se jen teď. Hráč si ho po prvním přihlášení změní.</p></div>` : '';
+    // Dočasný PIN se ukáže přímo v řádku hráče (ne nahoře, kde ho na mobilu nikdo neuvidí) a jen do zavření.
+    const rv = () => `<div class="rev pinbox" tabindex="-1" role="status"><p>Dočasný PIN pro <b>${E(reveal.name)}</b>:</p><b class="pin">${E(reveal.pin)}</b>
+      <p class="dim">Zobrazí se jen teď, pak už ho nikdo neuvidí. Po přihlášení si hráč musí nastavit vlastní PIN.</p>
+      <div class="seg"><button class="b" data-adm="copy">Zkopírovat zprávu</button><button class="b ghost" data-adm="done">Hotovo</button></div></div>`;
     const add = addOpen ? `<form data-f="add" class="rev"><label>Nový hráč<input name="name" maxlength="60" placeholder="Jméno a příjmení" required></label>
       <label class="chk"><input type="checkbox" name="plays" checked> hraje v zápasech</label><div class="seg"><button class="b">Přidat a vygenerovat PIN</button><button type="button" class="b ghost" data-adm="add">Zrušit</button></div></form>`
       : '<button class="b ghost" data-adm="add">+ Přidat hráče</button>';
@@ -169,9 +171,9 @@
         <button data-adm="active" data-id="${x.id}">${x.active ? 'Vyřadit' : 'Vrátit do týmu'}</button></div>` : ''}
         ${ren === x.id ? `<form data-f="ren" data-id="${x.id}" class="rev ren"><label>Nové jméno<input name="name" maxlength="60" value="${E(x.name)}" required></label>
         <button class="b">Uložit</button><button type="button" class="b ghost" data-adm="cancel" data-id="${x.id}">Zrušit</button></form>` : ''}
-        ${pend && pend.id === x.id ? confirmBox(pend.a, x) : ''}</div>`;
+        ${pend && pend.id === x.id ? confirmBox(pend.a, x) : ''}${reveal && reveal.id === x.id ? rv() : ''}</div>`;
     }).join('');
-    show('prof', `<div class="top"><h2 class="h">Správa týmu</h2><button class="lnk tall" data-v="back">Zpět</button></div>${noteHtml('prof')}${r}${add}${rows}`);
+    show('prof', `<div class="top"><h2 class="h">Správa týmu</h2><button class="lnk tall" data-v="back">Zpět</button></div>${noteHtml('prof')}${add}${rows}`);
   }
 
   // Akce, které nejdou snadno vrátit, se potvrzují přímo v řádku hráče.
@@ -186,18 +188,19 @@
       <button class="act" data-adm="${a}" data-id="${x.id}" data-ok="1">${yes}</button><button data-adm="cancel" data-id="${x.id}">Zrušit</button></div></div>`;
   }
 
-  const mk = (name, pin) => ({ name, pin, text: `Ahoj ${name}, tvůj PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, v nabídce Profil vyber své jméno, přihlas se a PIN si změň.` });
+  const mk = (id, name, pin) => ({ id, name, pin, text: `Ahoj ${name}, tvůj dočasný PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, v nabídce Profil vyber své jméno a přihlas se. Appka tě hned vyzve, ať si nastavíš vlastní PIN.` });
 
   async function adminAction(b) {
     const a = b.dataset.adm, id = +b.dataset.id, pl = adm.find(x => x.id === id);
     if (a === 'copy') { await navigator.clipboard.writeText(reveal.text); say('prof', 'Zpráva zkopírována, stačí ji vložit do WhatsAppu nebo SMS.', true); return; }
+    if (a === 'done') { reveal = null; return; }
     if (a === 'add') { addOpen = !addOpen; return; }
-    if (a === 'open') { open = open === id ? null : id; pend = null; ren = null; return; }
+    if (a === 'open') { open = open === id ? null : id; pend = null; ren = null; reveal = null; return; }
     if (a === 'cancel') { pend = null; ren = null; return; }
     if (a === 'rename') { ren = id; pend = null; return; }
     if (RISKY[a] && RISKY[a](pl) && !b.dataset.ok) { pend = { a, id }; return; }
     pend = null; ren = null;
-    if (a === 'pin') { const r = await rpc('admin_reset_pin', { p_token: S.token, p_player: id }); reveal = mk(pl.name, r.pin); return; }
+    if (a === 'pin') { const r = await rpc('admin_reset_pin', { p_token: S.token, p_player: id }); reveal = mk(id, pl.name, r.pin); return; }
     const patch = a === 'active' ? { p_active: !pl.active } : a === 'plays' ? { p_plays: !pl.plays } : { p_is_admin: !pl.is_admin };
     await rpc('admin_update_player', { p_token: S.token, p_player: id, p_name: pl.name, p_active: pl.active, p_is_admin: pl.is_admin, p_plays: pl.plays, ...patch });
     players = null;
@@ -210,6 +213,14 @@
   function refocus(box, s) {
     const el = boxes[box] && (boxes[box].querySelector(s) || boxes[box].querySelector('[role=alertdialog] button, .err, .ok'));
     if (el) { if (!el.matches('button')) el.tabIndex = -1; el.focus({ preventScroll: true }); }
+  }
+
+  // Po vygenerování PINu (nebo chybě) odscrollovat k výsledku, aby ho správce opravdu viděl.
+  function showPin(box) {
+    const el = boxes[box].querySelector('.pinbox') || boxes[box].querySelector('.err');
+    if (!el) return;
+    el.tabIndex = -1; el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   }
 
   /* ---------- události ---------- */
@@ -239,6 +250,7 @@
     else { await renderProf(); if (b.dataset.adm && b.dataset.ok) renderAtt(); }
     const ri = b.dataset.adm === 'rename' && boxes.prof.querySelector('[data-f=ren] input');
     if (ri) { ri.focus(); ri.select(); }
+    else if (b.dataset.adm === 'pin' && b.dataset.ok) showPin(box);
     else if (kb || note.text) refocus(box, b.dataset.adm === 'cancel' ? `[data-adm="open"][data-id="${b.dataset.id}"]` : s);
   });
 
@@ -284,11 +296,12 @@
         ren = null;
       } else if (kind === 'add') {
         const r = await rpc('admin_add_player', { p_token: S.token, p_name: v('name'), p_plays: f.elements.plays.checked });
-        reveal = mk(v('name').trim(), r.pin); addOpen = false; players = null;
+        reveal = mk(r.id, v('name').trim(), r.pin); addOpen = false; players = null;
       }
     } catch (err) { fail(box, err); }
     await renderAll();
     if (go) location.hash = go;
+    else if (kind === 'add' && reveal) showPin('prof');
     else if (note.text) refocus(box, '.err, .ok');
   });
 
