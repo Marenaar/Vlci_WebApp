@@ -1,5 +1,16 @@
 [
  {
+  "version": "3.10",
+  "date": "2026-12-03",
+  "title": "Nový PIN hráče",
+  "fix": [
+   "Správa týmu: dočasný PIN po kliknutí na Nový PIN se ukáže přímo v řádku hráče a stránka k němu sama sjede. Dřív se vypsal nahoře mimo obrazovku."
+  ],
+  "new": [
+   "Hráč, který se přihlásí dočasným PINem, si musí hned nastavit vlastní, jinak se do appky nedostane."
+  ]
+ },
+ {
   "version": "3.9",
   "date": "2026-12-02",
   "title": "První sponzor",
