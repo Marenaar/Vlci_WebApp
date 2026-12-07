@@ -1,5 +1,5 @@
 {
- "source_sync": "6.12.2026 18:48",
+ "source_sync": "6.12.2026 23:36",
  "source_url": "https://www.sipky.org/?region=jmoss&league=83713&page=ligova-skupina",
  "team": {
   "id": 873473,
@@ -44,6 +44,24 @@
   },
   {
    "rank": 3,
+   "id": 872449,
+   "name": "Na Tipálu Brno",
+   "played": 9,
+   "wins": 6,
+   "draws": 0,
+   "losses": 3,
+   "score": [
+    98,
+    66
+   ],
+   "legs": [
+    228,
+    166
+   ],
+   "points": 18
+  },
+  {
+   "rank": 4,
    "id": 874497,
    "name": "Šmoulové z PBL Brno",
    "played": 9,
@@ -61,7 +79,7 @@
    "points": 17
   },
   {
-   "rank": 4,
+   "rank": 5,
    "id": 873729,
    "name": "Warriors",
    "played": 8,
@@ -79,43 +97,43 @@
    "points": 16
   },
   {
-   "rank": 5,
-   "id": 872449,
-   "name": "Na Tipálu Brno",
-   "played": 8,
-   "wins": 5,
-   "draws": 0,
-   "losses": 3,
-   "score": [
-    86,
-    60
-   ],
-   "legs": [
-    199,
-    149
-   ],
-   "points": 15
-  },
-  {
    "rank": 6,
    "id": 872961,
    "name": "DC Štiky Rosice B",
-   "played": 8,
+   "played": 9,
    "wins": 4,
    "draws": 0,
-   "losses": 4,
+   "losses": 5,
    "score": [
-    65,
-    80
+    71,
+    92
    ],
    "legs": [
-    164,
-    190
+    181,
+    219
    ],
    "points": 11
   },
   {
    "rank": 7,
+   "id": 873985,
+   "name": "Pohodáři - šipky nás baví Brno",
+   "played": 9,
+   "wins": 3,
+   "draws": 0,
+   "losses": 6,
+   "score": [
+    78,
+    85
+   ],
+   "legs": [
+    181,
+    198
+   ],
+   "points": 10
+  },
+  {
+   "rank": 8,
    "id": 874753,
    "name": "Pacienti",
    "played": 9,
@@ -133,74 +151,56 @@
    "points": 10
   },
   {
-   "rank": 8,
-   "id": 873985,
-   "name": "Pohodáři - šipky nás baví Brno",
-   "played": 8,
-   "wins": 3,
-   "draws": 0,
-   "losses": 5,
-   "score": [
-    69,
-    75
-   ],
-   "legs": [
-    161,
-    177
-   ],
-   "points": 9
-  },
-  {
    "rank": 9,
    "id": 872705,
    "name": "JS Moto Bar Brno",
-   "played": 8,
-   "wins": 2,
+   "played": 9,
+   "wins": 3,
    "draws": 0,
    "losses": 6,
    "score": [
-    58,
-    86
+    70,
+    92
    ],
    "legs": [
-    147,
-    194
+    176,
+    210
    ],
-   "points": 6
+   "points": 9
   },
   {
    "rank": 10,
    "id": 874241,
    "name": "Ex na EX Brno B",
-   "played": 8,
-   "wins": 2,
+   "played": 9,
+   "wins": 3,
    "draws": 0,
    "losses": 6,
    "score": [
-    54,
-    90
+    64,
+    99
    ],
    "legs": [
-    142,
-    207
+    163,
+    227
    ],
-   "points": 6
+   "points": 8
   },
   {
    "rank": 11,
    "id": 873473,
    "name": "Vlci",
-   "played": 8,
+   "played": 9,
    "wins": 2,
    "draws": 0,
-   "losses": 6,
+   "losses": 7,
    "score": [
-    56,
-    89
+    62,
+    101
    ],
    "legs": [
-    139,
-    199
+    155,
+    228
    ],
    "points": 5
   }
@@ -226,6 +226,24 @@
   }
  ],
  "history": [
+  {
+   "date": "2026-12-06",
+   "time": "15:00",
+   "round": 10,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 872705,
+    "name": "JS Moto Bar Brno"
+   },
+   "score": [
+    6,
+    12
+   ],
+   "match_id": 741378
+  },
   {
    "date": "2026-11-29",
    "time": "15:00",
