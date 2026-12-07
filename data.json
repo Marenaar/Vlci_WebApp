@@ -1,5 +1,5 @@
 {
- "source_sync": "6.12.2026 23:36",
+ "source_sync": "7.12.2026 12:18",
  "source_url": "https://www.sipky.org/?region=jmoss&league=83713&page=ligova-skupina",
  "team": {
   "id": 873473,
@@ -10,19 +10,19 @@
    "rank": 1,
    "id": 873217,
    "name": "Ta tam byla II Brno",
-   "played": 8,
-   "wins": 7,
+   "played": 9,
+   "wins": 8,
    "draws": 0,
    "losses": 1,
    "score": [
-    94,
-    50
+    107,
+    55
    ],
    "legs": [
-    211,
-    135
+    240,
+    154
    ],
-   "points": 21
+   "points": 24
   },
   {
    "rank": 2,
@@ -82,17 +82,17 @@
    "rank": 5,
    "id": 873729,
    "name": "Warriors",
-   "played": 8,
+   "played": 9,
    "wins": 5,
    "draws": 0,
-   "losses": 3,
+   "losses": 4,
    "score": [
-    78,
-    67
+    83,
+    80
    ],
    "legs": [
-    186,
-    164
+    205,
+    193
    ],
    "points": 16
   },
