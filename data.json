@@ -1,5 +1,5 @@
 {
- "source_sync": "7.12.2026 12:18",
+ "source_sync": "8.12.2026 03:54",
  "source_url": "https://www.sipky.org/?region=jmoss&league=83713&page=ligova-skupina",
  "team": {
   "id": 873473,
@@ -20,7 +20,7 @@
    ],
    "legs": [
     240,
-    154
+    153
    ],
    "points": 24
   },
@@ -91,7 +91,7 @@
     80
    ],
    "legs": [
-    205,
+    204,
     193
    ],
    "points": 16
