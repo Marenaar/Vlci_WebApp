@@ -1,7 +1,7 @@
 (() => {
   const C = window.VLCI || {};
   const configured = () => !!(C.supabaseUrl && C.supabaseKey);
-  const boxes = { att: document.getElementById('attendance'), prof: document.getElementById('profile'), stats: document.getElementById('stats') };
+  const boxes = { att: document.getElementById('attendance'), prof: document.getElementById('profile'), stats: document.getElementById('stats'), adm: document.getElementById('admin') };
   const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const dn = p => p.nickname || p.name;                 // zobrazované jméno: přezdívka, jinak jméno
   const MSG = {
@@ -9,16 +9,21 @@
     bad_old: 'Dosavadní PIN nesedí.', same_pin: 'Nový PIN musí být jiný než ten dosavadní.',
     bad_pin_format: 'PIN musí mít přesně 6 číslic.', forbidden: 'Na tohle nemáš oprávnění.',
     taken: 'Občerstvení už zajišťuje někdo jiný.', self: 'Sám sobě tohle změnit nejde.', bad_nick: 'Přezdívka může mít nejvýše 24 znaků.',
-    bad_name: 'Vyplň jméno.', must_change: 'Nejdřív si změň dočasný PIN.'
+    bad_name: 'Vyplň jméno.', must_change: 'Nejdřív si změň dočasný PIN.',
+    bad_number: 'Číslo nesedí. Vlož odkaz ze sipky.org, nebo jen číslo z něj.', bad_league_name: 'Vyplň název ligy.',
+    bad_season: 'Sezonu napiš ve tvaru 2026/27.', league_exists: 'Liga s tímto číslem už v seznamu je.',
+    match_exists: 'Zápas s tímto číslem už v rozpisu je.', bad_opponent: 'Vyplň soupeře.', bad_time: 'Vyplň čas zápasu.',
+    bad_date: 'Vyplň datum zápasu.', same_date: 'Nový termín je stejný jako ten dosavadní.', not_found: 'Tenhle záznam už mezitím někdo smazal. Zkus to znovu.'
   };
   // Jeden slovník stavů docházky všude (vlastní tlačítka jsou v 1. osobě).
   const ST = { yes: 'Hraje', no: 'Nehraje', maybe: 'Možná' }, MY = { yes: 'Hraju', no: 'Nehraju', maybe: 'Možná' }, NONE = 'Bez odpovědi';
-  const HEAD = { att: '<h2 class="h">Docházka a občerstvení</h2>', prof: '<h2 class="h">Profil</h2>', stats: '<h2 class="h">Statistiky docházky</h2>' };
+  const HEAD = { att: '<h2 class="h">Docházka a občerstvení</h2>', prof: '<h2 class="h">Profil</h2>', stats: '<h2 class="h">Statistiky docházky</h2>', adm: '<h2 class="h">Správa</h2>' };
   const HELP = '<p class="dim">Zapomněl jsi PIN? Napiš kapitánovi, vygeneruje ti nový.</p>';
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
   let S = JSON.parse(get('vlci_session') || 'null');
   let data, next, ov, adm, players = null, reveal = null, pend = null, open = null, ren = null, addOpen = false, loginPin = null;
+  let sec = 'zapasy', edit = null, ask = null;            // Správa: část, otevřený formulář { kind, id }, potvrzení { a, id }
   let view = 'main', note = { box: '', text: '', ok: false };
   let tab = (location.hash || '#zapas').slice(1);
 
@@ -52,7 +57,9 @@
     show(box, HEAD[box] + noteHtml(box) + '<button class="b" data-v="retry">Zkusit znovu</button>');
   }
 
-  const renderAll = () => Promise.all([renderAtt(), renderProf(), tab === 'statistiky' ? renderStats() : null]);
+  const isAdmin = () => !!(S && S.is_admin && !S.must_change);
+  const syncNav = () => { document.querySelector('.nav').classList.toggle('adm', isAdmin()); document.querySelector('.nav [data-t=sprava]').hidden = !isAdmin(); };
+  const renderAll = () => { syncNav(); return Promise.all([renderAtt(), renderProf(), tab === 'statistiky' ? renderStats() : null, tab === 'sprava' ? renderAdm() : null]); };
 
   /* ---------- přihlašovací formulář (v Profilu i přímo v kartě Docházka) ---------- */
   async function loginForm(box) {
@@ -77,7 +84,7 @@
   const tag = st => `<span class="tag ${st || 'none'}">${st ? ST[st] : NONE}</span>`;
 
   function attView() {
-    const me = ov.me, key = next.date, home = next.home.id === data.team.id;
+    const me = ov.me, key = next.date, home = next.at_home;
     const att = Object.fromEntries(ov.attendance.filter(a => a.match === key).map(a => [a.player, a.status]));
     const cnt = s => ov.players.filter(p => att[p.id] === s).length;
     const none = ov.players.length - cnt('yes') - cnt('no') - cnt('maybe');
@@ -103,7 +110,7 @@
 
   async function shareLineup() {
     const att = Object.fromEntries(ov.attendance.filter(a => a.match === next.date).map(a => [a.player, a.status]));
-    const opp = next.home.id === data.team.id ? next.away.name : next.home.name;
+    const opp = next.at_home ? next.away.name : next.home.name;
     const who = s => ov.players.filter(p => (att[p.id] || null) === s).map(dn).join(', ') || '–';
     const text = `Vlci – ${opp}, ${dateCz(next.date)} v ${next.time}, ${next.place.name}\nHraje: ${who('yes')}\nMožná: ${who('maybe')}\nNehraje: ${who('no')}\nBez odpovědi: ${who(null)}`;
     if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -127,13 +134,12 @@
     } catch (e) { await authFail(e, 'stats'); }
   }
 
-  /* ---------- karta Profil: přihlášení, přezdívka, PIN, správa ---------- */
+  /* ---------- karta Profil: přihlášení, přezdívka, PIN ---------- */
   async function renderProf() {
     if (!configured()) return show('prof', HEAD.prof + '<p class="dim">Připravujeme.</p>');
     try {
       if (!S) return show('prof', `${HEAD.prof}<p class="dim">Přihlas se svým jménem a PINem.</p>${noteHtml('prof')}${await loginForm('prof')}`);
       if (S.must_change || view === 'pin') return pinView();
-      if (view === 'admin') { adm = await rpc('admin_players', { p_token: S.token }); return adminView(); }
       profileView();
     } catch (e) { await authFail(e, 'prof'); }
   }
@@ -142,7 +148,7 @@
     show('prof', `${HEAD.prof}<div class="top"><b>${E(S.name)}</b>${S.is_admin ? '<span class="chip">správce</span>' : ''}</div><p class="dim">Jméno jako na soupisce mění správce.</p>${noteHtml('prof')}
       <form data-f="nick"><label>Přezdívka (zobrazuje se v docházce)<input name="nick" maxlength="24" value="${E(S.nickname || '')}" placeholder="např. Vlk"></label>
       <button class="b">Uložit přezdívku</button></form>
-      <div class="seg"><button class="b ghost" data-v="pin">Změnit PIN</button>${S.is_admin ? '<button class="b ghost" data-v="admin">Správa týmu</button>' : ''}<button class="b ghost" data-v="out">Odhlásit</button></div>
+      <div class="seg"><button class="b ghost" data-v="pin">Změnit PIN</button><button class="b ghost" data-v="out">Odhlásit</button></div>
       <p class="dim"><a href="#verze">Verze a změny</a></p>`);
   }
 
@@ -153,7 +159,146 @@
       <button class="b">Uložit PIN</button>${forced ? '<button type="button" class="b ghost" data-v="out">Odhlásit</button>' : '<button type="button" class="b ghost" data-v="back">Zpět</button>'}</form>`);
   }
 
-  function adminView() {
+  /* ---------- karta Správa (jen správci): zápasy, liga, hráči ---------- */
+  async function renderAdm() {
+    if (!configured()) return show('adm', HEAD.adm + '<p class="dim">Připravujeme.</p>');
+    if (!isAdmin()) return show('adm', HEAD.adm + '<p class="dim">Tuhle část vidí jen správci týmu.</p><a class="b" href="#profil">Přejít na profil</a>');
+    try {
+      const body = sec === 'hraci' ? (adm = await rpc('admin_players', { p_token: S.token }), playersView()) : !data ? '<p class="dim">Načítám…</p>'
+        : !data.managed ? '<p class="dim">Nastavení ligy a zápasů se nepodařilo načíst z databáze.</p><button class="b" data-v="retry">Zkusit znovu</button>'
+        : sec === 'liga' ? leaguesView() : fixturesView();
+      show('adm', `${HEAD.adm}<div class="seg big">${[['zapasy', 'Zápasy'], ['liga', 'Liga'], ['hraci', 'Hráči']].map(([k, l]) =>
+        `<button data-sec="${k}" class="${sec === k ? 'act' : ''}" aria-pressed="${sec === k}">${l}</button>`).join('')}</div>${noteHtml('adm')}${body}`);
+    } catch (e) { await authFail(e, 'adm'); }
+  }
+
+  const isOn = (o, kind, id) => o && o.kind === kind && o.id === id;
+  const field = (name, label, value, attrs = '', hint = '') => `<label>${label}<input name="${name}" value="${E(value ?? '')}" ${attrs}>${hint ? `<small>${hint}</small>` : ''}</label>`;
+  const confirmHtml = (q, yes, act, id) => `<div class="rev" role="alertdialog" aria-label="Potvrzení"><p>${E(q)}</p><div class="seg">
+    <button class="act" data-do="${act}" data-id="${id}" data-ok="1">${yes}</button><button data-do="close" data-id="${id}">Zrušit</button></div></div>`;
+  const formEnd = yes => `<div class="seg"><button class="b">${yes}</button><button type="button" class="b ghost" data-do="close">Zrušit</button></div>`;
+  // Přijme celý odkaz ze sipky.org i samotné číslo.
+  const sipkyNum = (text, key) => {
+    const t = text.trim(); if (!t) return null;
+    const m = new RegExp(`[?&;]${key}=(\\d{1,9})(?!\\d)`).exec(t) || /^(\d{1,9})$/.exec(t);
+    if (!m) throw new Error('bad_number');
+    return +m[1];
+  };
+
+  /* zápasy: rozpis ze sipky.org, přes něj úpravy správce */
+  const today = () => new Date().toLocaleDateString('sv-SE');
+  const mid = m => m.fixture ? 'f' + m.fixture.id : `s${m.round}-${m.home.id}-${m.away.id}`;
+  const opp = m => (m.at_home ? m.away : m.home).name;
+  const allMatches = () => [...data.undated, ...data.next_matches];
+  const DAY = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
+  const term = (iso, time) => `${DAY[new Date(iso + 'T12:00').getDay()]} ${dateCz(iso)} · ${time}`;
+
+  function matchForm(m) {
+    const names = data.standings.map(t => t.name).filter(n => n !== data.team.name);
+    return `<form data-f="match" data-id="${m ? mid(m) : ''}" class="rev">
+      ${field('opponent', 'Soupeř', m && opp(m), 'maxlength="80" list="teams" autocomplete="off" required')}<datalist id="teams">${names.map(n => `<option value="${E(n)}">`).join('')}</datalist>
+      <div class="two">${field('date', 'Datum', m && m.date, `type="date" ${m && !m.date ? '' : 'required'}`)}${field('time', 'Čas', m ? m.time : '15:00', 'type="time" required')}</div>
+      <div class="two"><label>Hrajeme<select name="home"><option value="1">doma</option><option value="" ${m && !m.at_home ? 'selected' : ''}>venku</option></select></label>
+      ${field('round', 'Kolo', m && m.round || '', 'type="number" min="1" max="99" inputmode="numeric"')}</div>
+      ${field('place', 'Hrací místo', m && m.place.name, 'maxlength="120"')}
+      ${field('match', 'Utkání na sipky.org (nepovinné)', m && m.match_id, 'autocomplete="off"', 'Vlož odkaz na utkání, nebo jen jeho číslo.')}
+      ${formEnd(m ? 'Uložit zápas' : 'Přidat zápas')}</form>`;
+  }
+
+  function moveForm(m) {
+    return `<form data-f="move" data-id="${mid(m)}" class="rev">
+      <div class="two">${field('date', 'Nový termín', '', 'type="date" required')}${field('time', 'Čas', m.time, 'type="time" required')}</div>
+      ${m.date ? '<label class="chk"><input type="checkbox" name="unknown"> nový termín zatím není</label><p class="dim">Odpovědi v docházce na původní den se smažou, hráči se vyjádří znovu. Občerstvení se přesune na nový termín, bez termínu se zruší.</p>' : ''}
+      ${formEnd(m.date ? 'Odložit zápas' : 'Uložit termín')}</form>`;
+  }
+
+  function fixturesView() {
+    const row = m => {
+      const id = mid(m), isOpen = open === id, f = m.fixture, src = m.src;
+      const differs = src && m.date && (src.date !== m.date || src.time !== m.time);
+      const info = [m.round ? `${m.round}. kolo` : '', m.at_home ? 'doma' : 'venku', f ? (src ? 'upraveno' : 'přidáno ručně') : ''].filter(Boolean).join(' · ');
+      const notes = [m.moved ? `Odloženo z ${dateCz(m.moved)}` : '', differs ? `Na sipky.org: ${term(src.date, src.time)}` : '',
+        m.date && m.date < today() ? 'Po termínu, výsledek na sipky.org zatím není.' : ''].filter(Boolean);
+      return `<div class="pr col"><div class="top wide"><span><b>${m.date ? term(m.date, m.time) : 'Termín zatím není'}</b><br>${E(opp(m))}<br><small class="dim">${info}${notes.map(n => `<br>${E(n)}`).join('')}</small></span>
+        <button class="lnk" data-do="open" data-id="${id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Zavřít' : 'Upravit'}: ${E(opp(m))}">${isOpen ? 'Zavřít' : 'Upravit'}</button></div>
+        ${isOpen && !edit && !ask ? `<div class="seg"><button data-do="move" data-id="${id}">${m.date ? 'Odložit' : 'Zadat nový termín'}</button><button data-do="match" data-id="${id}">Upravit údaje</button>
+          ${f ? `<button data-do="drop" data-id="${id}">${src ? 'Vrátit podle sipky.org' : 'Smazat zápas'}</button>` : ''}</div>` : ''}
+        ${isOn(edit, 'match', id) ? matchForm(m) : ''}${isOn(edit, 'move', id) ? moveForm(m) : ''}
+        ${isOn(ask, 'drop', id) ? confirmHtml(src ? `Zahodit úpravy a vrátit zápas na ${term(src.date, src.time)}?${src.date !== m.date ? ' Docházka na upravený termín se smaže.' : ''}` : `Smazat zápas proti ${opp(m)} i s jeho docházkou?`, src ? 'Vrátit' : 'Smazat', 'drop', id) : ''}</div>`;
+    };
+    const list = allMatches(), played = data.history.filter(h => data.league && h.league === data.league.id);
+    return `<p class="dim">${data.league ? `${E(data.league.name)} · ${E(data.league.season)}. ` : ''}Zápasy se načítají ze sipky.org samy. Co tu změníš, má přednost.</p>
+      ${isOn(edit, 'match', null) ? matchForm(null) : '<button class="b ghost" data-do="match" data-id="">+ Přidat zápas</button>'}
+      <h3 class="h sm">Neodehrané (${list.length})</h3>${list.map(row).join('') || '<p class="dim">Žádný neodehraný zápas v rozpisu.</p>'}
+      ${played.length ? `<h3 class="h sm">Odehrané (${played.length})</h3>${played.map(h => `<div class="pr"><span>${E(opp(h))}<br><small class="dim">${dateCz(h.date)} · ${h.round}. kolo · ${h.at_home ? 'doma' : 'venku'}</small></span><b>${h.score[0]} : ${h.score[1]}</b></div>`).join('')}` : ''}`;
+  }
+
+  /* liga a sezona */
+  function leagueForm(l) {
+    const cur = l || data.leagues.find(x => x.is_current) || {};
+    return `<form data-f="league" data-id="${l ? l.league_id : ''}" class="rev">
+      ${field('league', 'Liga na sipky.org', l && l.league_id, 'autocomplete="off" required', 'Vlož odkaz na rozpis ligy, nebo jen číslo za „league=“.')}
+      <div class="two">${field('name', 'Název ligy', l && l.name, 'maxlength="60" placeholder="2. liga F" required')}${field('season', 'Sezona', l && l.season, 'maxlength="7" placeholder="2027/28" required')}</div>
+      ${field('team', 'Družstvo Vlci na sipky.org', cur.team_id, 'autocomplete="off" required', 'Odkaz na družstvo, nebo číslo za „league_team=“. V nové sezoně ho zkontroluj, může být jiné.')}
+      ${l && l.is_current ? '' : `<label class="chk"><input type="checkbox" name="current" ${l ? '' : 'checked'}> nastavit jako aktuální ligu</label>`}
+      ${formEnd(l ? 'Uložit ligu' : 'Přidat ligu')}</form>`;
+  }
+
+  function leaguesView() {
+    const rows = data.leagues.map(l => {
+      const id = String(l.league_id);
+      return `<div class="pr col"><div class="top wide"><span><b>${E(l.name)}</b> · ${E(l.season)}<br><small class="dim">liga ${id} · družstvo ${l.team_id}</small></span>${l.is_current ? '<span class="chip on">aktuální</span>' : ''}</div>
+        ${isOn(edit, 'league', id) ? leagueForm(l) : isOn(ask, 'current', id) ? confirmHtml(`Přepnout appku na ${l.name} ${l.season}? Všem se začne zobrazovat rozpis a tabulka této ligy.`, 'Přepnout', 'current', id)
+          : `<div class="seg"><button data-do="league" data-id="${id}">Upravit</button>${l.is_current ? '' : `<button data-do="current" data-id="${id}">Nastavit jako aktuální</button>`}</div>`}</div>`;
+    }).join('');
+    return `<p class="dim">Podle aktuální ligy se stahuje rozpis, tabulka i výsledky. Historie starších sezon zůstává.</p>
+      ${data.pending ? '<p class="ok" role="status">Data nové ligy se stáhnou při nejbližší aktualizaci, do 3 hodin.</p>' : ''}
+      ${isOn(edit, 'league', null) ? leagueForm(null) : '<button class="b ghost" data-do="league" data-id="">+ Přidat ligu nebo sezonu</button>'}${rows}`;
+  }
+
+  const saveLeague = (old, l) => rpc('admin_save_league', { p_token: S.token, p_old: old, p_league: l.league_id, p_name: l.name, p_season: l.season, p_team: l.team_id, p_current: l.is_current });
+  const saveFixture = (m, v, postpone = false) => rpc('admin_save_fixture', { p_token: S.token, p_id: m && m.fixture ? m.fixture.id : null, p_league: data.league.id,
+    p_match: v.match_id, p_round: v.round, p_date: v.date || null, p_time: v.time, p_home: v.home, p_opponent: v.opponent, p_place: v.place, p_from: m && !m.fixture ? m.date : null, p_postpone: postpone });
+
+  // Vrací true, když se změnila data na serveru a je potřeba načíst rozpis znovu.
+  async function manage(b) {
+    const a = b.dataset.do, id = b.dataset.id || null;
+    if (a === 'close') { edit = ask = null; return false; }
+    if (a === 'open') { open = open === id ? null : id; edit = ask = null; return false; }
+    if (a === 'match' || a === 'move' || a === 'league') { edit = { kind: a, id }; ask = null; return false; }
+    if (!b.dataset.ok) { ask = { kind: a, id }; edit = null; return false; }
+    ask = null;
+    if (a === 'current') { const l = data.leagues.find(x => String(x.league_id) === id); await saveLeague(l.league_id, { ...l, is_current: true }); say('adm', `Aktuální liga: ${l.name} ${l.season}.`, true); return true; }
+    const m = allMatches().find(x => mid(x) === id);
+    await rpc('admin_delete_fixture', { p_token: S.token, p_id: m.fixture.id, p_back: m.src ? m.src.date : null });
+    open = null; say('adm', m.src ? 'Úpravy zahozeny, platí termín ze sipky.org.' : 'Zápas smazán.', true);
+    return true;
+  }
+
+  async function submitManage(kind, f, v) {
+    const id = f.dataset.id || null;
+    if (kind === 'league') {
+      const l = { league_id: sipkyNum(v('league'), 'league'), name: v('name').trim(), season: v('season').trim(), team_id: sipkyNum(v('team'), 'league_team'), is_current: !!f.elements.current?.checked };
+      await saveLeague(id ? +id : null, l);
+      say('adm', id ? 'Liga uložena.' : 'Liga přidána.', true);
+    } else {
+      const m = id ? allMatches().find(x => mid(x) === id) : null;
+      if (kind === 'move') {
+        const date = f.elements.unknown?.checked ? null : v('date');
+        if (date && date === m.date && v('time') === m.time) throw new Error('same_date');
+        await saveFixture(m, { match_id: m.match_id, round: m.round, date, time: v('time'), home: m.at_home, opponent: opp(m), place: m.place.name }, true);
+        say('adm', date ? `Zápas proti ${opp(m)} se hraje ${term(date, v('time'))}.` : `Zápas proti ${opp(m)} je odložený bez termínu.`, true);
+      } else {
+        await saveFixture(m, { match_id: sipkyNum(v('match'), 'league_match'), round: +v('round') || 0, date: v('date'), time: v('time'), home: !!v('home'), opponent: v('opponent').trim(), place: v('place').trim() });
+        say('adm', m ? 'Zápas uložen.' : 'Zápas přidán.', true);
+      }
+      open = null;
+    }
+    edit = null;
+  }
+
+  /* hráči */
+  function playersView() {
     // Dočasný PIN se ukáže přímo v řádku hráče (ne nahoře, kde ho na mobilu nikdo neuvidí) a jen do zavření.
     const rv = () => `<div class="rev pinbox" tabindex="-1" role="status"><p>Dočasný PIN pro <b>${E(reveal.name)}</b>:</p><b class="pin">${E(reveal.pin)}</b>
       <p class="dim">Zobrazí se jen teď, pak už ho nikdo neuvidí. Po přihlášení si hráč musí nastavit vlastní PIN.</p>
@@ -173,7 +318,7 @@
         <button class="b">Uložit</button><button type="button" class="b ghost" data-adm="cancel" data-id="${x.id}">Zrušit</button></form>` : ''}
         ${pend && pend.id === x.id ? confirmBox(pend.a, x) : ''}${reveal && reveal.id === x.id ? rv() : ''}</div>`;
     }).join('');
-    show('prof', `<div class="top"><h2 class="h">Správa týmu</h2><button class="lnk tall" data-v="back">Zpět</button></div>${noteHtml('prof')}${add}${rows}`);
+    return add + rows;
   }
 
   // Akce, které nejdou snadno vrátit, se potvrzují přímo v řádku hráče.
@@ -192,7 +337,7 @@
 
   async function adminAction(b) {
     const a = b.dataset.adm, id = +b.dataset.id, pl = adm.find(x => x.id === id);
-    if (a === 'copy') { await navigator.clipboard.writeText(reveal.text); say('prof', 'Zpráva zkopírována, stačí ji vložit do WhatsAppu nebo SMS.', true); return; }
+    if (a === 'copy') { await navigator.clipboard.writeText(reveal.text); say('adm', 'Zpráva zkopírována, stačí ji vložit do WhatsAppu nebo SMS.', true); return; }
     if (a === 'done') { reveal = null; return; }
     if (a === 'add') { addOpen = !addOpen; return; }
     if (a === 'open') { open = open === id ? null : id; pend = null; ren = null; reveal = null; return; }
@@ -204,11 +349,11 @@
     const patch = a === 'active' ? { p_active: !pl.active } : a === 'plays' ? { p_plays: !pl.plays } : { p_is_admin: !pl.is_admin };
     await rpc('admin_update_player', { p_token: S.token, p_player: id, p_name: pl.name, p_active: pl.active, p_is_admin: pl.is_admin, p_plays: pl.plays, ...patch });
     players = null;
-    say('prof', 'Uloženo.', true);
+    say('adm', 'Uloženo.', true);
   }
 
   /* ---------- fokus: po překreslení karty vrátit kurzor na stejné tlačítko ---------- */
-  const KEYS = ['att', 'p', 'cat', 'adm', 'id', 'v', 'share'];
+  const KEYS = ['att', 'p', 'cat', 'adm', 'do', 'sec', 'id', 'v', 'share'];
   const sel = b => 'button' + KEYS.filter(k => k in b.dataset && k !== 'ok').map(k => `[data-${k}="${CSS.escape(b.dataset[k])}"]`).join('');
   function refocus(box, s) {
     const el = boxes[box] && (boxes[box].querySelector(s) || boxes[box].querySelector('[role=alertdialog] button, .err, .ok'));
@@ -223,33 +368,48 @@
     el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   }
 
+  // Hláška po uložení je nahoře v kartě, z dlouhého rozpisu by nebyla vidět.
+  function toNote() {
+    const el = boxes.adm.querySelector('.err, .ok');
+    if (el) { el.tabIndex = -1; el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'center' }); }
+  }
+
   /* ---------- události ---------- */
   const main = document.querySelector('main');
 
   main.addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b || b.disabled || (b.closest('form') && b.getAttribute('type') !== 'button')) return;   // odeslání formulářů řeší událost submit
-    const box = b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : null;
+    const box = b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : b.closest('#admin') ? 'adm' : null;
     if (!box) return;
     const s = sel(b), kb = e.detail === 0;              // detail 0 = stisk z klávesnice
     note = { box: '', text: '' };
     if (!b.dataset.adm) { reveal = null; pend = null; }
+    let changed = false;
     b.setAttribute('aria-busy', 'true'); b.disabled = true;
     try {
       if (b.dataset.att) { await rpc('set_attendance', { p_token: S.token, p_match: next.date, p_status: b.dataset.att, p_player: +b.dataset.p }); announce(+b.dataset.p === ov.me.id ? `Uloženo: ${MY[b.dataset.att]}.` : 'Účast uložena.'); }
       else if ('cat' in b.dataset) { await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: b.dataset.cat ? +b.dataset.cat : null }); announce(b.dataset.cat ? 'Občerstvení zajišťuješ ty.' : 'Občerstvení zrušeno.'); }
       else if ('share' in b.dataset) await shareLineup();
       else if (b.dataset.v === 'out') { S = null; loginPin = null; view = 'main'; save(); }
-      else if (b.dataset.v === 'retry') {}
+      else if (b.dataset.v === 'retry') { if (box === 'adm') changed = true; }
+      else if (b.dataset.sec) { sec = b.dataset.sec; open = edit = ask = ren = null; addOpen = false; }
+      else if (b.dataset.do) changed = await manage(b);
       else if (b.dataset.v) view = b.dataset.v === 'back' ? 'main' : b.dataset.v;
       else if (b.dataset.adm) await adminAction(b);
     } catch (err) { fail(box, err); }
-    if (b.dataset.v === 'out' || b.dataset.v === 'retry') await renderAll();
+    if (changed) await reload();
+    else if (b.dataset.v === 'out' || b.dataset.v === 'retry') await renderAll();
     else if (box === 'att') await renderAtt();
     else if (box === 'stats') await renderStats();
-    else { await renderProf(); if (b.dataset.adm && b.dataset.ok) renderAtt(); }
-    const ri = b.dataset.adm === 'rename' && boxes.prof.querySelector('[data-f=ren] input');
+    else if (box === 'adm') { await renderAdm(); if (b.dataset.adm && b.dataset.ok) renderAtt(); }
+    else await renderProf();
+    const ri = b.dataset.adm === 'rename' && boxes.adm.querySelector('[data-f=ren] input');
+    const first = edit && ['match', 'move', 'league'].includes(b.dataset.do) && boxes.adm.querySelector('form.rev input');
     if (ri) { ri.focus(); ri.select(); }
+    else if (first) first.focus();
+    else if (ask && b.dataset.do) boxes.adm.querySelector('[role=alertdialog] button')?.focus();
+    else if (changed) toNote();
     else if (b.dataset.adm === 'pin' && b.dataset.ok) showPin(box);
     else if (kb || note.text) refocus(box, b.dataset.adm === 'cancel' ? `[data-adm="open"][data-id="${b.dataset.id}"]` : s);
   });
@@ -265,7 +425,7 @@
   main.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, v = n => f.elements[n].value, kind = f.dataset.f;
-    const box = f.closest('#attendance') ? 'att' : 'prof';
+    const box = f.closest('#attendance') ? 'att' : f.closest('#admin') ? 'adm' : 'prof';
     const btn = f.querySelector('button:not([type=button])');
     if (btn) { btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
     note = { box: '', text: '' };
@@ -291,29 +451,51 @@
         const pl = adm.find(x => x.id === +f.dataset.id), name = v('name').trim();
         if (name && name !== pl.name) {
           await rpc('admin_update_player', { p_token: S.token, p_player: pl.id, p_name: name, p_active: pl.active, p_is_admin: pl.is_admin, p_plays: pl.plays });
-          players = null; say('prof', 'Jméno změněno.', true);
+          players = null; say('adm', 'Jméno změněno.', true);
         }
         ren = null;
       } else if (kind === 'add') {
         const r = await rpc('admin_add_player', { p_token: S.token, p_name: v('name'), p_plays: f.elements.plays.checked });
         reveal = mk(r.id, v('name').trim(), r.pin); addOpen = false; players = null;
+      } else if (kind === 'match' || kind === 'move' || kind === 'league') {
+        await submitManage(kind, f, v);
+        await reload(); return toNote();
       }
-    } catch (err) { fail(box, err); }
+    } catch (err) {
+      fail(box, err);
+      if (box === 'adm' && edit) {                        // chyba u formuláře ve Správě: nechat vyplněné hodnoty
+        btn.removeAttribute('aria-busy'); btn.disabled = false;
+        f.querySelector('.err')?.remove();
+        btn.parentElement.insertAdjacentHTML('beforebegin', noteHtml('adm'));
+        note = { box: '', text: '' };
+        return;
+      }
+    }
     await renderAll();
     if (go) location.hash = go;
-    else if (kind === 'add' && reveal) showPin('prof');
+    else if (kind === 'add' && reveal) showPin('adm');
     else if (note.text) refocus(box, '.err, .ok');
   });
 
-  document.addEventListener('vlci-tab', e => { tab = e.detail; if (tab === 'statistiky' && data) renderStats(); });
+  document.addEventListener('vlci-tab', e => { tab = e.detail; if (tab === 'statistiky' && data) renderStats(); if (tab === 'sprava') { open = edit = ask = null; renderAdm(); } });
   document.addEventListener('vlci-refresh', () => { players = null; });
 
+  // „nový termín zatím není“ vypne pole s datem
+  main.addEventListener('change', e => {
+    if (e.target.name !== 'unknown') return;
+    const d = e.target.form.elements.date; d.disabled = e.target.checked; if (e.target.checked) d.value = '';
+  });
+
+  let drawn = Promise.resolve();
+  const reload = async () => { await window.VLCI_RELOAD(); await drawn; };   // loadData vyvolá vlci-data → init
   function init() {
     data = window.VLCI_DATA;
-    const today = new Date().toLocaleDateString('sv-SE');
-    next = (data.next_matches || []).find(m => m.date >= today);
-    renderAll();
+    const t = today();
+    next = (data.next_matches || []).find(m => m.date >= t);
+    if (edit && tab === 'sprava') { syncNav(); drawn = Promise.all([renderAtt(), renderProf()]); return; }   // obnovení na pozadí nesmí smazat rozepsaný formulář
+    drawn = renderAll();
   }
   if (window.VLCI_DATA) init(); else document.addEventListener('vlci-data', init);
+  syncNav();
   if (!configured()) { renderProf(); renderStats(); }
 })();
