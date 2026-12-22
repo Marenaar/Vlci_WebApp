@@ -1,5 +1,19 @@
 [
  {
+  "version": "3.11",
+  "date": "2026-12-22",
+  "title": "Správa ligy a zápasů",
+  "new": [
+   "Nová záložka Správa (vidí ji jen správci): zápasy, liga a hráči na jednom místě. Správa týmu se sem přesunula z Profilu.",
+   "Zápas jde odložit na nový termín, i když nový termín ještě není známý. Všichni uvidí i původní datum.",
+   "Správce může přidat vlastní zápas, upravit údaje ze sipky.org nebo přepnout appku na novou ligu a sezonu.",
+   "Historie jde přepínat podle sezony, jakmile v ní bude víc lig."
+  ],
+  "fix": [
+   "Další zápasy se načítají z celého rozpisu ligy. Dřív se ukazovaly jen ty nejbližší, takže chyběla celá jarní část."
+  ]
+ },
+ {
   "version": "3.10",
   "date": "2026-12-03",
   "title": "Nový PIN hráče",

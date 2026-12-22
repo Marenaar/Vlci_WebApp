@@ -176,7 +176,7 @@
   const field = (name, label, value, attrs = '', hint = '') => `<label>${label}<input name="${name}" value="${E(value ?? '')}" ${attrs}>${hint ? `<small>${hint}</small>` : ''}</label>`;
   const confirmHtml = (q, yes, act, id) => `<div class="rev" role="alertdialog" aria-label="Potvrzení"><p>${E(q)}</p><div class="seg">
     <button class="act" data-do="${act}" data-id="${id}" data-ok="1">${yes}</button><button data-do="close" data-id="${id}">Zrušit</button></div></div>`;
-  const formEnd = yes => `<div class="seg"><button class="b">${yes}</button><button type="button" class="b ghost" data-do="close">Zrušit</button></div>`;
+  const formEnd = yes => `<div class="seg"><button class="b act">${yes}</button><button type="button" class="b ghost" data-do="close">Zrušit</button></div>`;
   // Přijme celý odkaz ze sipky.org i samotné číslo.
   const sipkyNum = (text, key) => {
     const t = text.trim(); if (!t) return null;
@@ -202,6 +202,7 @@
       ${field('round', 'Kolo', m && m.round || '', 'type="number" min="1" max="99" inputmode="numeric"')}</div>
       ${field('place', 'Hrací místo', m && m.place.name, 'maxlength="120"')}
       ${field('match', 'Utkání na sipky.org (nepovinné)', m && m.match_id, 'autocomplete="off"', 'Vlož odkaz na utkání, nebo jen jeho číslo.')}
+      ${m && m.date ? '<p class="dim">Když změníš datum, odpovědi v docházce na původní den se smažou.</p>' : ''}
       ${formEnd(m ? 'Uložit zápas' : 'Přidat zápas')}</form>`;
   }
 
@@ -230,7 +231,7 @@
     return `<p class="dim">${data.league ? `${E(data.league.name)} · ${E(data.league.season)}. ` : ''}Zápasy se načítají ze sipky.org samy. Co tu změníš, má přednost.</p>
       ${isOn(edit, 'match', null) ? matchForm(null) : '<button class="b ghost" data-do="match" data-id="">+ Přidat zápas</button>'}
       <h3 class="h sm">Neodehrané (${list.length})</h3>${list.map(row).join('') || '<p class="dim">Žádný neodehraný zápas v rozpisu.</p>'}
-      ${played.length ? `<h3 class="h sm">Odehrané (${played.length})</h3>${played.map(h => `<div class="pr"><span>${E(opp(h))}<br><small class="dim">${dateCz(h.date)} · ${h.round}. kolo · ${h.at_home ? 'doma' : 'venku'}</small></span><b>${h.score[0]} : ${h.score[1]}</b></div>`).join('')}` : ''}`;
+      ${played.length ? `<h3 class="h sm">Odehrané (${played.length})</h3>${played.map(h => `<div class="pr"><span>${E(h.home.name)} – ${E(h.away.name)}<br><small class="dim">${dateCz(h.date)} · ${h.round}. kolo · ${h.at_home ? 'doma' : 'venku'}</small></span><b>${h.score[0]} : ${h.score[1]}</b></div>`).join('')}` : ''}`;
   }
 
   /* liga a sezona */
