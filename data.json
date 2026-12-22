@@ -1,6 +1,11 @@
 {
  "source_sync": "22.12.2026 07:36",
  "source_url": "https://www.sipky.org/?region=jmoss&league=83713&page=ligova-skupina",
+ "league": {
+  "id": 83713,
+  "name": "2. liga F",
+  "season": "2026/27"
+ },
  "team": {
   "id": 873473,
   "name": "Vlci"
@@ -205,11 +210,202 @@
    "points": 5
   }
  ],
- "next_matches": [],
+ "next_matches": [
+  {
+   "date": "2027-02-07",
+   "time": "15:00",
+   "round": 12,
+   "home": {
+    "id": 874753,
+    "name": "Pacienti"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "place": {
+    "id": 96769,
+    "name": "Pivní bar Lidická, Brno",
+    "address": null
+   },
+   "match_id": 744450
+  },
+  {
+   "date": "2027-02-14",
+   "time": "15:00",
+   "round": 13,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 873217,
+    "name": "Ta tam byla II Brno"
+   },
+   "place": {
+    "id": 143105,
+    "name": "U Dvořáků, Brno",
+    "address": "Hlavní 119, 624 00 Brno"
+   },
+   "match_id": 745474
+  },
+  {
+   "date": "2027-02-21",
+   "time": "15:00",
+   "round": 14,
+   "home": {
+    "id": 872961,
+    "name": "DC Štiky Rosice B"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "place": {
+    "id": 96001,
+    "name": "Sport bar Cristal, Rosice",
+    "address": null
+   },
+   "match_id": 747266
+  },
+  {
+   "date": "2027-02-28",
+   "time": "15:00",
+   "round": 15,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 873985,
+    "name": "Pohodáři - šipky nás baví Brno"
+   },
+   "place": {
+    "id": 143105,
+    "name": "U Dvořáků, Brno",
+    "address": "Hlavní 119, 624 00 Brno"
+   },
+   "match_id": 749058
+  },
+  {
+   "date": "2027-03-07",
+   "time": "15:00",
+   "round": 16,
+   "home": {
+    "id": 872449,
+    "name": "Na Tipálu Brno"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "place": {
+    "id": 13384,
+    "name": "Na Kulecu, Brno",
+    "address": null
+   },
+   "match_id": 750082
+  },
+  {
+   "date": "2027-03-21",
+   "time": "15:00",
+   "round": 17,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 873729,
+    "name": "Warriors"
+   },
+   "place": {
+    "id": 143105,
+    "name": "U Dvořáků, Brno",
+    "address": "Hlavní 119, 624 00 Brno"
+   },
+   "match_id": 751362
+  },
+  {
+   "date": "2027-04-04",
+   "time": "15:00",
+   "round": 18,
+   "home": {
+    "id": 88322,
+    "name": "Šumáci Spurs"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "place": {
+    "id": 144385,
+    "name": "Spurs Sports and Coffee bar, Brno",
+    "address": null
+   },
+   "match_id": 752898
+  },
+  {
+   "date": "2027-04-18",
+   "time": "15:00",
+   "round": 20,
+   "home": {
+    "id": 874241,
+    "name": "Ex na EX Brno B"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "place": {
+    "id": 133121,
+    "name": "JS Motorbar Club, Brno",
+    "address": null
+   },
+   "match_id": 755714
+  },
+  {
+   "date": "2027-04-25",
+   "time": "15:00",
+   "round": 21,
+   "home": {
+    "id": 872705,
+    "name": "JS Moto Bar Brno"
+   },
+   "away": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "place": {
+    "id": 133121,
+    "name": "JS Motorbar Club, Brno",
+    "address": null
+   },
+   "match_id": 758274
+  },
+  {
+   "date": "2027-05-02",
+   "time": "15:00",
+   "round": 22,
+   "home": {
+    "id": 873473,
+    "name": "Vlci"
+   },
+   "away": {
+    "id": 874497,
+    "name": "Šmoulové z PBL Brno"
+   },
+   "place": {
+    "id": 143105,
+    "name": "U Dvořáků, Brno",
+    "address": "Hlavní 119, 624 00 Brno"
+   },
+   "match_id": 759042
+  }
+ ],
  "history": [
   {
+   "league": 83713,
    "date": "2026-12-13",
-   "time": "15:00",
    "round": 11,
    "home": {
     "id": 874497,
@@ -223,11 +419,12 @@
     10,
     8
    ],
-   "match_id": 742146
+   "match_id": 742146,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-12-06",
-   "time": "15:00",
    "round": 10,
    "home": {
     "id": 873473,
@@ -241,11 +438,12 @@
     6,
     12
    ],
-   "match_id": 741378
+   "match_id": 741378,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-11-29",
-   "time": "15:00",
    "round": 9,
    "home": {
     "id": 873473,
@@ -259,11 +457,12 @@
     7,
     11
    ],
-   "match_id": 738818
+   "match_id": 738818,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-11-21",
-   "time": "15:00",
    "round": 4,
    "home": {
     "id": 873985,
@@ -277,11 +476,12 @@
     8,
     10
    ],
-   "match_id": 732162
+   "match_id": 732162,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-11-15",
-   "time": "15:00",
    "round": 7,
    "home": {
     "id": 873473,
@@ -295,11 +495,12 @@
     7,
     11
    ],
-   "match_id": 736002
+   "match_id": 736002,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-11-08",
-   "time": "15:00",
    "round": 6,
    "home": {
     "id": 873729,
@@ -313,11 +514,12 @@
     10,
     8
    ],
-   "match_id": 734466
+   "match_id": 734466,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-10-25",
-   "time": "15:00",
    "round": 5,
    "home": {
     "id": 873473,
@@ -331,11 +533,12 @@
     10,
     9
    ],
-   "match_id": 733186
+   "match_id": 733186,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-10-11",
-   "time": "15:00",
    "round": 3,
    "home": {
     "id": 873473,
@@ -349,11 +552,12 @@
     4,
     14
    ],
-   "match_id": 730370
+   "match_id": 730370,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-09-27",
-   "time": "15:00",
    "round": 2,
    "home": {
     "id": 873217,
@@ -367,11 +571,12 @@
     13,
     5
    ],
-   "match_id": 728578
+   "match_id": 728578,
+   "time": "15:00"
   },
   {
+   "league": 83713,
    "date": "2026-09-20",
-   "time": "15:00",
    "round": 1,
    "home": {
     "id": 873473,
@@ -385,7 +590,8 @@
     5,
     13
    ],
-   "match_id": 727554
+   "match_id": 727554,
+   "time": "15:00"
   }
  ]
 }
