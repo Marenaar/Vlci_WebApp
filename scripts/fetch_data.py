@@ -144,11 +144,11 @@ def columns(row):
     return out
 
 
-def parse_results(html):
-    """Odehraná utkání. Hlavička tabulky nemusí být na prvním řádku (na stránce družstva je
-    nad ní název ligy), skóre bývá rozdělené do 3 buněk (colspan) a čas může být až na
-    následujícím řádku (pod datem)."""
-    keys = ("Datum", "Čas", "Kolo", "Domácí", "Hosté", "Skóre", "Výsledek")
+def parse_schedule(html):
+    """Rozpis utkání, odehraná i neodehraná (u neodehraných je score None). Hlavička tabulky nemusí
+    být na prvním řádku (na stránce družstva je nad ní název ligy), skóre bývá rozdělené do 3 buněk
+    (colspan) a čas může chybět v hlavičce: pak je pod datem, buď v téže buňce, nebo na dalším řádku."""
+    keys = ("Datum", "Čas", "Kolo", "Domácí", "Hosté", "Skóre", "Výsledek", "Hrací místo")
     out = []
     for t in tables(html):
         for hi, hrow in enumerate(t[:3]):
@@ -166,31 +166,51 @@ def parse_results(html):
         rows = t[hi + 1:]
         for ri, r in enumerate(rows):
             cols = columns(r)
-            at = lambda k: next((c for p, c in cols if p == idx[k][0]), None)
+            at = lambda k: next((c for p, c in cols if p == idx[k][0]), None) if k in idx else None
             span = lambda a, n: " ".join(clean(c) for p, c in cols if a <= p < a + n)
             date, home, away = at("Datum"), at("Domácí"), at("Hosté")
             if not (date and home and away):
                 continue
-            d = re.match(r"(\d+)\.(\d+)\.(\d{4})", clean(date))
-            score = re.search(r"(\d+)\s*:\s*(\d+)", span(*sc))
-            if not d or not score:
+            d = re.search(r"(\d+)\.\s*(\d+)\.\s*(\d{4})", clean(date))
+            if not d or not link_id(home, "league_team") or not link_id(away, "league_team"):
                 continue
-            tm = None
-            if "Čas" in idx and at("Čas"):
-                tm = re.search(r"(\d+):(\d+)", clean(at("Čas")))
+            score = re.search(r"(\d+)\s*:\s*(\d+)", span(*sc))
+            score = [int(score.group(1)), int(score.group(2))] if score else None
+            if score == [0, 0]:   # nevyplněný zápis
+                score = None
+            tm = re.search(r"(\d+):(\d+)", clean(at("Čas") or date))
             if not tm and ri + 1 < len(rows) and rows[ri + 1]:   # čas pod datem na dalším řádku
                 tm = re.fullmatch(r"(\d+):(\d+)", clean(rows[ri + 1][0]))
-            mid = next((link_id(c, "league_match") for c in r if link_id(c, "league_match")), None)
+            place = at("Hrací místo")
+            pid = link_id(place, "place") if place else None
             out.append({
                 "date": f"{d.group(3)}-{int(d.group(2)):02d}-{int(d.group(1)):02d}",
-                "time": f"{int(tm.group(1)):02d}:{tm.group(2)}" if tm else "00:00",
-                "round": num(clean(at("Kolo"))) if "Kolo" in idx and at("Kolo") else 0,
+                "time": f"{int(tm.group(1)):02d}:{tm.group(2)}" if tm else None,
+                "round": num(clean(at("Kolo"))) if at("Kolo") else 0,
                 "home": {"id": link_id(home, "league_team"), "name": team_name(home)},
                 "away": {"id": link_id(away, "league_team"), "name": team_name(away)},
-                "score": [int(score.group(1)), int(score.group(2))],
-                "match_id": mid,
+                "place": {"id": pid, "name": team_name(place) if place else "",
+                          "address": CFG.get("venues", {}).get(str(pid))},
+                "score": score,
+                "match_id": next((link_id(c, "league_match") for c in r if link_id(c, "league_match")), None),
             })
     return out
+
+
+def current_league():
+    """Liga nastavená správcem v aplikaci (Správa → Liga). Když databáze neodpoví, platí config.json."""
+    default = {"id": CFG["league"], "name": CFG["league_name"], "season": CFG["season"], "team_id": CFG["team_id"]}
+    try:
+        js = (ROOT / "assets" / "config.js").read_text(encoding="utf-8")
+        url, key = (re.search(k + r":\s*'([^']+)'", js).group(1) for k in ("supabaseUrl", "supabaseKey"))
+        req = urllib.request.Request(url + "/rest/v1/rpc/schedule", data=b"{}",
+                                     headers={"apikey": key, "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            cur = next(l for l in json.loads(r.read())["leagues"] if l["is_current"])
+        return {"id": int(cur["league_id"]), "name": cur["name"], "season": cur["season"], "team_id": int(cur["team_id"])}
+    except Exception as e:
+        print("Nastavení ligy z databáze se nepodařilo načíst, používám config.json:", e, file=sys.stderr)
+        return default
 
 
 def get(params):
@@ -201,29 +221,34 @@ def get(params):
 
 
 def main():
-    base = f"region={CFG['region']}&league={CFG['league']}"
+    league = current_league()
+    me = league["team_id"]
+    base = f"region={CFG['region']}&league={league['id']}"
     page = get(base + "&page=ligova-skupina")
-    standings, matches, results = parse_standings(page), parse_matches(page), parse_results(page)
-    try:
-        matches += parse_matches(get(base + "&page=rozpis-utkani&unplayed=1"))
-    except Exception as e:  # rozpis je doplněk, tabulka a nejbližší zápasy stačí
-        print("Rozpis se nepodařilo načíst:", e, file=sys.stderr)
+    standings, nearest = parse_standings(page), parse_matches(page)
+    schedule, complete = [], True
+    for what, params in (("Rozpis ligy", base + "&page=rozpis-utkani"),
+                         ("Historii družstva", f"region={CFG['region']}&page=rozpis-utkani&league_team={me}&played=1")):
+        try:
+            schedule += parse_schedule(get(params))
+        except Exception as e:  # doplněk, tabulka a nejbližší zápasy stačí
+            print(f"{what} se nepodařilo načíst:", e, file=sys.stderr)
+            complete = False
 
-    try:   # odehraná utkání družstva (pokud web vrátí očekávanou stránku)
-        results += parse_results(get(f"region={CFG['region']}&page=rozpis-utkani&league_team={CFG['team_id']}&played=1"))
-    except Exception as e:
-        print("Historie družstva se nepodařila načíst:", e, file=sys.stderr)
+    ours = lambda m: me in (m["home"]["id"], m["away"]["id"])
+    in_table = any(s["id"] == me for s in standings)
+    if not in_table and not any(ours(m) for m in nearest + schedule):
+        sys.exit("Tabulku ani rozpis se nepodařilo načíst, data.json ponechán beze změny.")
 
-    me = CFG["team_id"]
-    if not any(s["id"] == me for s in standings):
-        sys.exit("Tabulku se nepodařilo načíst, data.json ponechán beze změny.")
-
-    seen, mine = set(), []
-    for m in sorted(matches, key=lambda m: (m["date"], m["time"])):
-        key = (m["date"], m["time"], m["home"]["id"], m["away"]["id"])
-        if me in (m["home"]["id"], m["away"]["id"]) and key not in seen:
-            seen.add(key)
-            mine.append(m)
+    key = lambda m: (m["round"], m["home"]["id"], m["away"]["id"])
+    results = [m for m in schedule if ours(m) and m["score"]]
+    played, upcoming = {key(m) for m in results}, {}
+    for m in nearest + [m for m in schedule if not m["score"]]:   # rozpis ligy doplní číslo utkání a místo
+        if ours(m) and key(m) not in played:
+            old = upcoming.get(key(m), {})
+            upcoming[key(m)] = {**old, **{k: v for k, v in m.items() if v is not None and k != "score"}}
+    mine = sorted(({**m, "time": m.get("time") or "15:00"} for m in upcoming.values()), key=lambda m: (m["date"], m["time"]))
+    print(f"rozpis: {len(schedule)} řádků, {len(mine)} našich neodehraných")
 
     out = ROOT / "data.json"
     old = {}
@@ -232,10 +257,16 @@ def main():
             old = json.loads(out.read_text(encoding="utf-8"))
         except ValueError:
             pass
-    hist = {(h["date"], h["home"]["id"], h["away"]["id"]): h for h in old.get("history", [])}
+    same = old.get("league", {"id": CFG["league"]})["id"] == league["id"]
+    if same and not complete:   # výpadek jedné stránky nesmí smazat už stažené zápasy
+        have = {key(m) for m in mine} | played
+        mine = sorted(mine + [m for m in old.get("next_matches", []) if key(m) not in have], key=lambda m: (m["date"], m["time"]))
+    # záznamy z doby před správou lig nemají číslo ligy; všechny jsou z ligy v config.json
+    hist = {(h["date"], h["home"]["id"], h["away"]["id"]): {"league": CFG["league"], **h} for h in old.get("history", [])}
     for r in results:   # nové výsledky přepíšou staré; starší záznamy se nikdy nemažou
-        if me in (r["home"]["id"], r["away"]["id"]):
-            hist[(r["date"], r["home"]["id"], r["away"]["id"])] = r
+        hist[(r["date"], r["home"]["id"], r["away"]["id"])] = {
+            "league": league["id"], **{k: r[k] for k in ("date", "round", "home", "away", "score", "match_id")},
+            "time": r["time"] or "00:00"}
     history = sorted(hist.values(), key=lambda h: (h["date"], h["time"]), reverse=True)
     print(f"historie: {len(history)} zápasů")
 
@@ -243,8 +274,9 @@ def main():
     data = {
         "source_sync": sync.group(1) if sync else None,
         "source_url": f"{CFG['base']}?{base}&page=ligova-skupina",
+        "league": {k: league[k] for k in ("id", "name", "season")},
         "team": {"id": me, "name": CFG["team_name"]},
-        "standings": standings,
+        "standings": standings if in_table else old.get("standings", []) if same else [],
         "next_matches": mine,
         "history": history,
     }
