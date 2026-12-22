@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/style.css?v=12">
+<link rel="stylesheet" href="assets/style.css?v=13">
 </head>
 <body>
 <main>
@@ -23,7 +23,7 @@
     <img src="assets/logo.png?v=7" alt="Znak týmu Vlci" width="72" height="72">
     <div>
       <h1 class="h">Vlci</h1>
-      <div class="lab">2. liga F · sezóna 2026/27</div>
+      <div class="lab" id="season">2. liga F · sezóna 2026/27</div>
     </div>
     <button class="icon" id="refresh" type="button" aria-label="Obnovit data" title="Obnovit data"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   </header>
@@ -44,6 +44,8 @@
   <div class="tab" id="t-sponzori" hidden><section class="card" id="sponsors"><h2 class="h">Sponzoři</h2><p class="dim">Načítám…</p></section></div>
   <div class="tab" id="t-profil" hidden><section class="card" id="profile"><h2 class="h">Profil</h2><p class="dim">Načítám…</p></section></div>
 
+  <div class="tab" id="t-sprava" hidden><section class="card" id="admin"><h2 class="h">Správa</h2><p class="dim">Načítám…</p></section></div>
+
   <footer class="dim" id="foot"></footer>
 </main>
 
@@ -54,10 +56,11 @@
   <a href="#statistiky" data-t="statistiky"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiky</a>
   <a href="#sponzori" data-t="sponzori"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5 7 21l5-2.5 5 2.5-1.5-7.5"/></svg>Sponzoři</a>
   <a href="#profil" data-t="profil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Profil</a>
+  <a href="#sprava" data-t="sprava" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>Správa</a>
 </nav>
 
-<script src="assets/config.js?v=12"></script>
-<script src="assets/app.js?v=12"></script>
-<script src="assets/team.js?v=12"></script>
+<script src="assets/config.js?v=13"></script>
+<script src="assets/app.js?v=13"></script>
+<script src="assets/team.js?v=13"></script>
 </body>
 </html>

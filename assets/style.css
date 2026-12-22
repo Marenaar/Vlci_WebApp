@@ -84,6 +84,14 @@ button:disabled{cursor:progress}
 /* přejmenování hráče přímo v řádku */
 .ren{flex-direction:row;align-items:flex-end;gap:6px;flex-wrap:wrap}.ren label{flex:1 1 180px}.ren .b{flex:none}
 
+/* správa ligy a zápasů */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.two input,.two select{width:100%;min-width:0}
+label small{font-size:13px}
+input:disabled{opacity:.5}
+.pr.col .rev{width:100%}
+.pr>b{flex:none}.pr>span{flex:1;min-width:0}
+
 /* záložky a spodní menu */
 [hidden]{display:none!important}
 .tab{display:flex;flex-direction:column;gap:18px}
@@ -113,3 +121,6 @@ a.sp:hover b{color:var(--hi);text-decoration:underline;text-underline-offset:3px
 .sp-url{overflow-wrap:anywhere}
 /* telefony: 6 položek se ve verzálkách nevejde (při 430 px se popisky téměř dotýkají) */
 @media (max-width:480px){.nav a{letter-spacing:0;text-transform:none}}
+/* správci mají 7 položek: šířka podle popisku místo stejných sloupců */
+.nav.adm a{flex:1 1 auto}
+@media (max-width:359px){.nav.adm a{font-size:11px}}

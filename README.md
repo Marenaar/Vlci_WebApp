@@ -11,7 +11,7 @@ Statický web (GitHub Pages) s tabulkou a nejbližšími zápasy ze sipky.org.
 ## Jak to funguje
 - `scripts/fetch_data.py` stáhne tabulku a rozpis a uloží `data.json`. Při chybě `data.json` nepřepíše a běh skončí chybou.
 - `.github/workflows/update-data.yml` ho spouští každé 3 hodiny a změnu commitne.
-- `scripts/config.json`: ID ligy a týmu. S novou sezónou stačí změnit `league` (a případně `team_id`).
+- Kterou ligu stahovat, se nastavuje v aplikaci: *Správa → Liga*. Skript si aktuální ligu přečte z databáze; `scripts/config.json` je jen záloha, když databáze neodpoví.
 - Lokální test: `python scripts/fetch_data.py`
 
 ## Databáze a přihlášení (Supabase)
@@ -26,6 +26,13 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 - Spusť znovu celý `supabase/setup.sql` (je bezpečné: nemaže data, nemění PINy, hráče zakládá jen do prázdné tabulky).
 - `assets/config.js` se nepřepisuje (jsou v něm tvoje klíče).
 - Po nasazení spusť ručně workflow *Aktualizace dat ze sipky.org*; historie zápasů se sbírá a slučuje, starší záznamy se nemažou.
+
+## Správa ligy a zápasů (verze 3.11)
+- Jednorázově spusť znovu celý `supabase/setup.sql` (přidá tabulky `leagues` a `fixtures`, stávající data nechá být).
+- Záložka *Správa* se v menu ukazuje jen správcům a má části *Zápasy*, *Liga* a *Hráči*.
+- Rozpis se dál stahuje ze sipky.org do `data.json`. V tabulce `fixtures` jsou jen ruční zápasy a úpravy správce, které mají přednost. Jakmile sipky.org zveřejní výsledek, platí data odtud.
+- Změna data zápasu smaže odpovědi v docházce na původní den a občerstvení přesune na nový termín.
+- Nová sezona: *Správa → Liga → Přidat ligu nebo sezonu*, vlož odkaz na rozpis ligy. Data se stáhnou do 3 hodin, nebo hned po ručním spuštění workflow.
 
 ## Seznam verzí
 `changelog.json`: nová verze se přidává **na začátek** seznamu (pole `new` = nové věci, `fix` = opravy). První záznam se zobrazí v patičce jako aktuální verze. Při změně skriptů nebo stylů zvyš také číslo `?v=` v `index.html`, aby si prohlížeče stáhly čerstvé soubory.

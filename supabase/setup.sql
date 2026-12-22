@@ -243,6 +243,132 @@ end $$;
 
 grant execute on function set_nickname(uuid, text), attendance_stats(uuid) to anon;
 
+-- ---------- ligy, sezony a zápasy ----------
+-- Zápasy se stahují ze sipky.org do data.json. V tabulce fixtures je jen to, co správce přidal nebo změnil
+-- (nový zápas, oprava údajů, odklad); aplikace tyto řádky položí přes stažený rozpis.
+create table if not exists leagues (
+  league_id int primary key,                 -- číslo ligy na sipky.org (…&league=83713)
+  name text not null,
+  season text not null,                      -- např. 2026/27
+  team_id int not null,                      -- číslo našeho družstva na sipky.org
+  is_current boolean not null default false
+);
+create unique index if not exists leagues_one_current on leagues (is_current) where is_current;
+create table if not exists fixtures (
+  id serial primary key,
+  league_id int not null references leagues(league_id) on update cascade on delete cascade,
+  match_id int unique,                       -- číslo utkání na sipky.org (volitelné)
+  round int not null default 0,
+  match_date date,                           -- null = odloženo, nový termín zatím není
+  match_time text not null default '15:00',
+  home boolean not null,
+  opponent text not null,
+  place text not null default '',
+  original_date date                         -- původní termín odloženého zápasu
+);
+alter table leagues enable row level security;
+alter table fixtures enable row level security;
+
+insert into leagues(league_id, name, season, team_id, is_current)
+select 83713, '2. liga F', '2026/27', 873473, true where not exists (select 1 from leagues);
+
+-- Změna data zápasu: odpovědi v docházce platily pro starý termín, proto se smažou. Občerstvení se přesune se zápasem.
+create or replace function _move_day(p_old date, p_new date) returns void
+language plpgsql security definer set search_path = public as $$
+declare o text := to_char(p_old, 'YYYY-MM-DD'); n text := to_char(p_new, 'YYYY-MM-DD');
+begin
+  if p_old is null or p_old is not distinct from p_new then return; end if;
+  delete from attendance where match_key = o;
+  if p_new is not null and not exists (select 1 from catering where match_key = n) then
+    update catering set match_key = n where match_key = o;
+  end if;
+  delete from catering where match_key = o;
+end $$;
+revoke all on function _move_day(date, date) from public, anon, authenticated;
+
+-- Veřejné: rozpis vidí i nepřihlášení a čte ho i import (scripts/fetch_data.py).
+create or replace function schedule() returns json
+language sql security definer set search_path = public as $$
+  select json_build_object(
+    'leagues', (select coalesce(json_agg(row_to_json(l) order by l.season desc, l.league_id desc), '[]'::json) from leagues l),
+    'fixtures', (select coalesce(json_agg(row_to_json(f) order by f.match_date, f.id), '[]'::json) from fixtures f))
+$$;
+
+-- p_old = dosavadní číslo upravované ligy, null = nová liga.
+create or replace function admin_save_league(p_token uuid, p_old int, p_league int, p_name text, p_season text, p_team int, p_current boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players;
+begin
+  p := _auth(p_token);
+  if not p.is_admin then raise exception 'forbidden'; end if;
+  if coalesce(p_league, 0) <= 0 or coalesce(p_team, 0) <= 0 then raise exception 'bad_number'; end if;
+  if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'bad_league_name'; end if;
+  if coalesce(p_season, '') !~ '^\d{4}/\d{2}$' then raise exception 'bad_season'; end if;
+  if p_league is distinct from p_old and exists (select 1 from leagues where league_id = p_league) then raise exception 'league_exists'; end if;
+  if p_current then update leagues set is_current = false where is_current; end if;
+  if p_old is null then
+    insert into leagues(league_id, name, season, team_id, is_current) values (p_league, trim(p_name), p_season, p_team, coalesce(p_current, false));
+  else
+    -- aktuální ligu nejde jen „odznačit“, vždy musí zůstat jedna; přepne se nastavením jiné
+    update leagues set league_id = p_league, name = trim(p_name), season = p_season, team_id = p_team,
+           is_current = is_current or coalesce(p_current, false) where league_id = p_old;
+    if not found then raise exception 'not_found'; end if;
+  end if;
+  return json_build_object('ok', true);
+end $$;
+
+-- p_id = null → nový řádek (ručně přidaný zápas, nebo první změna zápasu ze sipky.org; p_from je pak jeho stažený termín).
+-- p_postpone = true → původní termín se zapamatuje a zobrazuje.
+create or replace function admin_save_fixture(p_token uuid, p_id int, p_league int, p_match int, p_round int, p_date date, p_time text,
+  p_home boolean, p_opponent text, p_place text, p_from date default null, p_postpone boolean default false) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players; f fixtures; prev date; nid int;
+begin
+  p := _auth(p_token);
+  if not p.is_admin then raise exception 'forbidden'; end if;
+  if length(trim(coalesce(p_opponent, ''))) = 0 then raise exception 'bad_opponent'; end if;
+  if coalesce(p_time, '') !~ '^([01]\d|2[0-3]):[0-5]\d$' then raise exception 'bad_time'; end if;
+  if p_match is not null and exists (select 1 from fixtures where match_id = p_match and id is distinct from p_id) then raise exception 'match_exists'; end if;
+  if p_id is not null then
+    select * into f from fixtures where id = p_id;
+    if not found then raise exception 'not_found'; end if;
+    prev := f.match_date;
+  else
+    prev := p_from;
+  end if;
+  if p_date is null and not p_postpone and (p_id is null or prev is not null) then raise exception 'bad_date'; end if;
+  if p_id is null then
+    insert into fixtures(league_id, match_id, round, match_date, match_time, home, opponent, place, original_date)
+    values (p_league, p_match, coalesce(p_round, 0), p_date, p_time, p_home, trim(p_opponent), trim(coalesce(p_place, '')),
+            case when p_postpone then prev end) returning id into nid;
+  else
+    nid := p_id;
+    update fixtures set match_id = p_match, round = coalesce(p_round, 0), match_date = p_date, match_time = p_time, home = p_home,
+           opponent = trim(p_opponent), place = trim(coalesce(p_place, '')),
+           original_date = case when p_postpone then coalesce(original_date, prev) else original_date end
+     where id = p_id;
+  end if;
+  perform _move_day(prev, p_date);
+  return json_build_object('id', nid);
+end $$;
+
+-- Smaže ručně přidaný zápas nebo zahodí úpravy zápasu ze sipky.org (p_back = termín, ke kterému se zápas vrací).
+create or replace function admin_delete_fixture(p_token uuid, p_id int, p_back date default null) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players; d date;
+begin
+  p := _auth(p_token);
+  if not p.is_admin then raise exception 'forbidden'; end if;
+  delete from fixtures where id = p_id returning match_date into d;
+  if not found then raise exception 'not_found'; end if;
+  perform _move_day(d, p_back);
+  return json_build_object('ok', true);
+end $$;
+
+grant execute on function schedule(), admin_save_league(uuid, int, int, text, text, int, boolean),
+  admin_save_fixture(uuid, int, int, int, int, date, text, boolean, text, text, date, boolean),
+  admin_delete_fixture(uuid, int, date) to anon;
+
 -- ---------- úvodní hráči (soupiska ze sipky.org) + účet správce ----------
 -- Spustí se jen na prázdné tabulce. Úvodní PINy se vypíšou jako výsledek tohoto dotazu.
 with names(n, adm, pl) as (
