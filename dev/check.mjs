@@ -101,7 +101,8 @@ async function smoke() {
   const flows = [
     ['host', 'zapas', [p => p.locator('#mine select').selectOption('1'), fill({ pin: '123456' }), 'Přihlásit'], 'Zrušit odpověď|Hraju'],
     ['novy', 'profil', [fill({ old: '123456', n1: '111111', n2: '111111' }), 'Uložit PIN'], 'Příští zápas'],
-    ['hrac', 'zapas', ['Hraju', 'Beru to'], 'Hraje 2[^]*Zajišťuje: Adam Rychlý'],
+    ['hrac', 'zapas', ['Hraju', 'Beru to'], 'Zajišťuje: Adam Rychlý[^]*Hraje 2'],
+    ['spravce', 'zapas', ['Přidělit', p => p.locator('[data-catsel]').selectOption({ label: 'Barča' }), p => p.locator('[data-ca=save]').click()], 'Zajišťuje: Barča'],
     ['hrac', 'trenink', ['Přihlásit na trénink'], 'Jdeš na trénink · Přihlášených: 3'],
     ['hrac', 'profil', [fill({ nick: 'Áda' }), 'Uložit přezdívku'], 'Přezdívka uložena'],
     ['hrac', 'hra', ['Barča'], 'Posledních 5[^]*7 [^]*Jen ze zápasů ukázaných týmu[^]*Barča 3 zápasy'],

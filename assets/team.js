@@ -1,7 +1,7 @@
 (() => {
   const C = window.VLCI || {};
   const configured = () => !!(C.supabaseUrl && C.supabaseKey);
-  const boxes = { me: document.getElementById('mine'), att: document.getElementById('attendance'), prof: document.getElementById('profile'), stats: document.getElementById('stats'), tr: document.getElementById('training'), adm: document.getElementById('admin') };
+  const boxes = { me: document.getElementById('mine'), cat: document.getElementById('catering'), att: document.getElementById('attendance'), prof: document.getElementById('profile'), stats: document.getElementById('stats'), tr: document.getElementById('training'), adm: document.getElementById('admin') };
   const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const dn = p => p.nickname || p.name;                 // zobrazované jméno: přezdívka, jinak jméno
   const MSG = {
@@ -20,7 +20,7 @@
   };
   // Jeden slovník stavů docházky všude (vlastní tlačítka jsou v 1. osobě).
   const ST = { yes: 'Hraje', no: 'Nehraje', maybe: 'Možná' }, MY = { yes: 'Hraju', no: 'Nehraju', maybe: 'Možná' }, NONE = 'Bez odpovědi';
-  const HEAD = { att: '<h2 class="h">Docházka a občerstvení</h2>', prof: '<h2 class="h">Profil</h2>', stats: '<h2 class="h">Statistiky docházky</h2>', tr: '<h2 class="h">Trénink</h2>', adm: '<h2 class="h">Správa</h2>' };
+  const HEAD = { att: '<h2 class="h">Docházka</h2>', prof: '<h2 class="h">Profil</h2>', stats: '<h2 class="h">Statistiky docházky</h2>', tr: '<h2 class="h">Trénink</h2>', adm: '<h2 class="h">Správa</h2>' };
   const HELP = '<p class="dim">Zapomněl jsi PIN? Napiš kapitánovi, vygeneruje ti nový.</p>';
   const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
@@ -29,6 +29,7 @@
   let sec = 'zapasy', edit = null, ask = null;            // Správa: část, otevřený formulář { kind, id }, potvrzení { a, id }
   let trs = [], trEdit = null, trAsk = null;              // Trénink: seznam, otevřený formulář ('new' nebo id), potvrzení smazání (id)
   let attEdit = null;                                     // Docházka: správce mění odpověď { match, p, s }, uloží se až tlačítkem Uložit
+  let catEdit = null;                                     // Občerstvení: správce přiděluje { match, p }, uloží se až tlačítkem Uložit
   let view = 'main', note = { box: '', text: '', ok: false };
   let tab = (location.hash || '#zapas').slice(1);
 
@@ -76,9 +77,9 @@
       <button class="b">Přihlásit</button></form>${HELP}`;
   }
 
-  /* ---------- karta Zápas: moje účast u příštího zápasu, pod ním docházka týmu a občerstvení ---------- */
+  /* ---------- karta Zápas: moje účast u příštího zápasu, pod ním občerstvení a docházka týmu ---------- */
   async function renderAtt() {
-    const solo = html => { ov = attEdit = null; boxes.att.hidden = true; show('me', html); };   // bez přihlášení není v docházce co ukázat
+    const solo = html => { ov = attEdit = catEdit = null; boxes.att.hidden = boxes.cat.hidden = true; show('me', html); };   // bez přihlášení není v docházce co ukázat
     if (configured() && next && !S) {
       try {
         const form = await loginForm('me');
@@ -88,15 +89,15 @@
     }
     if (configured() && next && S.must_change) return solo('<h3 class="h sm">Tvoje účast</h3><p class="dim">Nejdřív si změň dočasný PIN.</p><a class="b" href="#profil">Změnit PIN</a>');
     boxes.att.hidden = false;
-    if (!configured() || !next) show('me', '');
-    if (!configured()) return show('att', HEAD.att + '<p class="dim">Připravujeme: každý hráč si zde potvrdí účast a u domácích zápasů se určí, kdo zajistí občerstvení.</p>');
+    if (!configured() || !next) { show('me', ''); boxes.cat.hidden = true; }
+    if (!configured()) return show('att', HEAD.att + '<p class="dim">Připravujeme: každý hráč si zde potvrdí účast.</p>');
     if (!next) return show('att', HEAD.att + '<p class="dim">Zatím není vypsaný další zápas.</p>');
     try {
-      if (!ov) meView();                                   // tlačítka drží místo, než přijde odpověď ze serveru
+      if (!ov) { meView(); catView(); }                                   // tlačítka drží místo, než přijde odpověď ze serveru
       ov = await rpc('overview', { p_token: S.token }); attView();
     } catch (e) {
       if (e.message !== 'not_logged_in' && ov && note.text) return attView();   // chyba akce je už vypsaná u tlačítek, seznam zůstane
-      if (ov) meView(); else show('me', '');
+      if (ov) meView(); else { show('me', ''); boxes.cat.hidden = true; }
       await authFail(e, 'att');
     }
   }
@@ -111,12 +112,12 @@
   const tag = st => `<span class="tag ${st || 'none'}">${st ? ST[st] : NONE}</span>`;
 
   function attView() {
-    const me = ov.me, key = next.date, home = next.at_home;
+    const me = ov.me, key = next.date;
     const att = Object.fromEntries(ov.attendance.filter(a => a.match === key).map(a => [a.player, a.status]));
     const cnt = s => ov.players.filter(p => att[p.id] === s).length;
     const none = ov.players.length - cnt('yes') - cnt('no') - cnt('maybe');
     if (attEdit && (attEdit.match !== key || !me.is_admin)) attEdit = null;
-    meView();
+    meView(); catView();
     const rows = ov.players.map(p => {
       const mine = p.id === me.id, isOpen = !!attEdit && attEdit.p === p.id;
       // Správce vidí stav jako ostatní. Změna je schválně na tři kroky (Změnit, vybrat, Uložit), aby nešla udělat omylem.
@@ -124,14 +125,36 @@
         : me.is_admin ? '<i class="lnk"></i>' : '';               // prázdné místo, ať stavy drží sloupec
       return `<div class="pr att"><span title="${E(p.name)}">${E(dn(p))}${mine ? ' <small class="dim">(ty)</small>' : ''}</span>${tag(att[p.id])}${ctl}</div>${isOpen ? attForm(p) : ''}`;
     }).join('');
-    const c = ov.catering.find(x => x.match === key);
-    const cat = home
-      ? `<h3 class="h sm">Občerstvení</h3><div class="pr"><span>Zajišťuje: <b>${c ? E(c.name) : 'zatím nikdo'}</b></span>
-          ${!c ? `<button class="b" data-cat="${me.id}">Beru to</button>` : c.player === me.id ? '<button class="b ghost" data-cat="">Zrušit</button>' : ''}</div>
-        ${me.is_admin ? `<label class="dim">Přidělit (správce)<select data-catsel><option value="">nikdo</option>${ov.players.map(p => `<option value="${p.id}" ${c && c.player === p.id ? 'selected' : ''}>${E(dn(p))}</option>`).join('')}</select></label>` : ''}`
-      : '<p class="dim">Venkovní zápas, občerstvení se neřeší.</p>';
     show('att', `${HEAD.att}${noteHtml('att')}<div class="top"><h3 class="h sm">Tým · ${dateCz(key)}</h3><button class="lnk" data-share>Sdílet sestavu</button></div>
-      <p class="dim sum">Hraje ${cnt('yes')} · Nehraje ${cnt('no')} · Možná ${cnt('maybe')} · Bez odpovědi ${none}</p>${rows}${cat}`);
+      <p class="dim sum">Hraje ${cnt('yes')} · Nehraje ${cnt('no')} · Možná ${cnt('maybe')} · Bez odpovědi ${none}</p>${rows}`);
+  }
+
+  // Občerstvení má vlastní kartu hned pod příštím zápasem, jen u domácích zápasů.
+  function catView() {
+    boxes.cat.hidden = !next.at_home;
+    if (catEdit && (!ov || catEdit.match !== next.date || !ov.me.is_admin)) catEdit = null;
+    if (!next.at_home) return show('cat', '');
+    const me = ov && ov.me, c = ov && ov.catering.find(x => x.match === next.date);
+    const give = me && me.is_admin ? `<button class="lnk" data-ca="${catEdit ? 'close' : 'open'}" aria-expanded="${!!catEdit}" aria-label="${catEdit ? 'Zavřít přidělení občerstvení' : 'Přidělit občerstvení hráči'}">${catEdit ? 'Zavřít' : 'Přidělit'}</button>` : '';
+    const btn = !me || catEdit ? '' : !c ? `<button class="b" data-cat="${me.id}">Beru to</button>` : c.player === me.id ? '<button class="b ghost" data-cat="">Zrušit</button>' : '';
+    show('cat', `<div class="top"><h2 class="h">Občerstvení</h2>${give}</div>${noteHtml('cat')}
+      <div class="pr"><span>Zajišťuje: <b>${!ov ? '…' : c ? E(c.name) : 'zatím nikdo'}</b></span>${btn}</div>${catEdit ? `<div class="rev" role="group" aria-label="Přidělení občerstvení">
+        <label>Kdo občerstvení zajistí<select data-catsel><option value="">nikdo</option>${ov.players.map(p => `<option value="${p.id}" ${catEdit.p === p.id ? 'selected' : ''}>${E(dn(p))}</option>`).join('')}</select></label>
+        <div class="seg end"><button class="b act" data-ca="save">Uložit</button><button class="b ghost" data-ca="close">Zrušit</button></div></div>` : ''}`);
+  }
+
+  // Stejně jako u účasti se změna promítne i do načteného přehledu.
+  async function setCat(player) {
+    const match = next.date, p = ov.players.find(x => x.id === player) || ov.me;
+    await rpc('set_catering', { p_token: S.token, p_match: match, p_player: player });
+    ov.catering = ov.catering.filter(c => c.match !== match).concat(player ? { match, player, name: dn(p) } : []);
+  }
+
+  async function catAction(b) {
+    const a = b.dataset.ca, cur = (ov.catering.find(x => x.match === next.date) || {}).player || null;
+    if (a === 'open') { catEdit = { match: next.date, p: ov.players.some(x => x.id === cur) ? cur : null }; return; }
+    if (a === 'save' && catEdit.p !== cur) { await setCat(catEdit.p); announce(catEdit.p ? 'Občerstvení přiděleno.' : 'Občerstvení zrušeno.'); }
+    catEdit = null;
   }
 
   const attForm = p => `<div class="rev ae" role="group" aria-label="Změna účasti: ${E(dn(p))}"><p>Účast hráče <b>${E(dn(p))}</b>:</p>
@@ -453,7 +476,7 @@
   }
 
   /* ---------- fokus: po překreslení karty vrátit kurzor na stejné tlačítko ---------- */
-  const KEYS = ['att', 'ae', 's', 'p', 'cat', 'adm', 'do', 'sec', 'tr', 'id', 'v', 'share'];
+  const KEYS = ['att', 'ae', 's', 'p', 'cat', 'ca', 'adm', 'do', 'sec', 'tr', 'id', 'v', 'share'];
   const sel = b => 'button' + KEYS.filter(k => k in b.dataset && k !== 'ok').map(k => `[data-${k}="${CSS.escape(b.dataset[k])}"]`).join('');
   function refocus(box, s) {
     const el = boxes[box] && (boxes[box].querySelector(s) || boxes[box].querySelector('[role=alertdialog] button, .err, .ok'));
@@ -480,7 +503,7 @@
   main.addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b || b.disabled || (b.closest('form') && b.getAttribute('type') !== 'button')) return;   // odeslání formulářů řeší událost submit
-    const box = b.closest('#mine') ? 'me' : b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : b.closest('#training') ? 'tr' : b.closest('#admin') ? 'adm' : null;
+    const box = b.closest('#mine') ? 'me' : b.closest('#catering') ? 'cat' : b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : b.closest('#training') ? 'tr' : b.closest('#admin') ? 'adm' : null;
     if (!box) return;
     const s = sel(b), kb = e.detail === 0 || document.activeElement === b;   // klávesnice (detail 0) nebo tlačítko s fokusem, třeba ze čtečky
     note = { box: '', text: '' };
@@ -490,7 +513,8 @@
     try {
       if ('att' in b.dataset) { await setAtt(ov.me.id, b.dataset.att || null); announce(b.dataset.att ? `Uloženo: ${MY[b.dataset.att]}.` : 'Odpověď zrušena.'); }
       else if (b.dataset.ae) await attAction(b);
-      else if ('cat' in b.dataset) { await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: b.dataset.cat ? +b.dataset.cat : null }); announce(b.dataset.cat ? 'Občerstvení zajišťuješ ty.' : 'Občerstvení zrušeno.'); }
+      else if ('cat' in b.dataset) { await setCat(b.dataset.cat ? +b.dataset.cat : null); announce(b.dataset.cat ? 'Občerstvení zajišťuješ ty.' : 'Občerstvení zrušeno.'); }
+      else if (b.dataset.ca) await catAction(b);
       else if ('share' in b.dataset) await shareLineup();
       else if (b.dataset.v === 'out') { S = null; loginPin = null; view = 'main'; save(); }
       else if (b.dataset.v === 'retry') { if (box === 'adm') changed = true; }
@@ -503,7 +527,8 @@
     if (changed) await reload();
     else if (b.dataset.v === 'out' || b.dataset.v === 'retry') await renderAll();
     else if (b.dataset.ae && b.dataset.ae !== 'save') attView();
-    else if (box === 'att' || box === 'me') await renderAtt();
+    else if (b.dataset.ca && b.dataset.ca !== 'save') catView();
+    else if (box === 'att' || box === 'me' || box === 'cat') await renderAtt();
     else if (box === 'stats') await renderStats();
     else if (box === 'tr') await renderTr();
     else if (box === 'adm') { await renderAdm(); if (b.dataset.adm && b.dataset.ok) renderAtt(); }
@@ -522,6 +547,10 @@
       else if (kb) refocus('att', b.dataset.ae === 'pick' ? s : `[data-ae="open"][data-p="${b.dataset.p}"]`);
       boxes.att.querySelector('.ae')?.scrollIntoView({ block: 'nearest' });
     }
+    else if (box === 'cat' && !note.text) {
+      if (catEdit) boxes.cat.querySelector('select')?.focus({ preventScroll: true });
+      else if (kb) refocus('cat', b.dataset.ca ? '[data-ca=open]' : '[data-cat]');
+    }
     else if (ri) { ri.focus(); ri.select(); }
     else if (first) first.focus();
     else if (ask && b.dataset.do) boxes.adm.querySelector('[role=alertdialog] button')?.focus();
@@ -532,13 +561,7 @@
     else if (kb || note.text) refocus(box, b.dataset.adm === 'cancel' ? `[data-adm="open"][data-id="${b.dataset.id}"]` : s);
   });
 
-  main.addEventListener('change', async e => {
-    if (!e.target.matches('[data-catsel]')) return;
-    note = { box: '', text: '' };
-    try { await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: e.target.value ? +e.target.value : null }); announce('Občerstvení přiděleno.'); } catch (err) { fail('att', err); }
-    await renderAtt();
-    boxes.att.querySelector('[data-catsel]')?.focus();
-  });
+  main.addEventListener('change', e => { if (catEdit && e.target.matches('[data-catsel]')) catEdit.p = +e.target.value || null; });   // uloží se až tlačítkem Uložit
 
   main.addEventListener('submit', async e => {
     e.preventDefault();
@@ -599,7 +622,7 @@
     else if (note.text) refocus(box, '.err, .ok');
   });
 
-  document.addEventListener('vlci-tab', e => { tab = e.detail; if (attEdit) { attEdit = null; attView(); } if (tab === 'statistiky' && data) renderStats(); if (tab === 'sprava') { open = edit = ask = null; renderAdm(); } if (tab === 'trenink') { trEdit = trAsk = null; renderTr(); } });
+  document.addEventListener('vlci-tab', e => { tab = e.detail; if (attEdit || catEdit) { attEdit = catEdit = null; attView(); } if (tab === 'statistiky' && data) renderStats(); if (tab === 'sprava') { open = edit = ask = null; renderAdm(); } if (tab === 'trenink') { trEdit = trAsk = null; renderTr(); } });
   document.addEventListener('vlci-refresh', () => { players = null; });
 
   // „nový termín zatím není“ vypne pole s datem

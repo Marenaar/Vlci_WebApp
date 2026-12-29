@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.21",
+  "date": "2026-12-29",
+  "title": "Občerstvení hned pod zápasem",
+  "new": [
+   "Občerstvení má na úvodní stránce vlastní kartu hned pod příštím zápasem. U venkovních zápasů se neukazuje.",
+   "Správce přidělí občerstvení přes Přidělit, vybere hráče a potvrdí Uložit."
+  ]
+ },
+ {
   "version": "3.20",
   "date": "2026-12-29",
   "title": "Obnovení přetažením a Profil nahoře",
