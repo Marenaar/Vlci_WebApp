@@ -14,8 +14,8 @@ const announce = t => { const l = $('#live'); if (l) { l.textContent = ''; setTi
 // „2.12.2026 03:48“ → „2. 12. v 3:48“
 const syncCz = s => { const m = /(\d+)\.(\d+)\.\d{4}\s+(\d+):(\d+)/.exec(s || ''); return m ? `${+m[1]}. ${+m[2]}. v ${+m[3]}:${m[4]}` : esc(s || ''); };
 
-/* ---------- záložky (hash: #zapas #tabulka #historie #statistiky #profil #sprava) ---------- */
-const TABS = ['zapas', 'tabulka', 'historie', 'statistiky', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům
+/* ---------- záložky (hash: #zapas #trenink #tabulka #historie #statistiky #profil #sprava) ---------- */
+const TABS = ['zapas', 'trenink', 'tabulka', 'historie', 'statistiky', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům
 let prevTab = 'zapas';
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
