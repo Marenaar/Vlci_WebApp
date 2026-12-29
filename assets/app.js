@@ -26,7 +26,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreMenu.
 document.addEventListener('focusin', e => { if (!moreMenu.hidden && !e.target.closest('.nav')) setMore(false); });
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
-  const shown = cur === 'verze' ? prevTab : cur, inNav = { historie: 'tabulka', zapasy: 'trenink', hra: 'statistiky' }[shown] || shown;   // Tabulka a Historie jsou v menu společně jako Liga, Termíny a Zápasy jako Trénink, docházka a hra jako Statistiky
+  const shown = cur === 'verze' ? prevTab : cur, inNav = { historie: 'tabulka', zapasy: 'trenink', statistiky: 'hra' }[shown] || shown;   // Tabulka a Historie jsou v menu společně jako Liga, Termíny a Zápasy jako Trénink, Trénink a Docházka (hra, statistiky) jako Statistiky
   TABS.forEach(x => {
     document.getElementById('t-' + x).hidden = x !== cur;
     const a = document.querySelector(`.nav [data-t="${x}"]`);

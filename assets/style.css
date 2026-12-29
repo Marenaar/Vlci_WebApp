@@ -160,6 +160,8 @@ a.sp:hover b{color:var(--hi);text-decoration:underline;text-underline-offset:3px
 @media (max-width:389px){header .lab{letter-spacing:.06em}.pr:not(.col)>.seg{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}}
 /* na telefonech bez verzálek, ať mají popisky vzduch */
 @media (max-width:480px){.nav>a,.nav>button{letter-spacing:0;text-transform:none}}
+/* šest položek na nejužších telefonech: šířka podle popisku, ať se Statistiky a Sponzoři nedotýkají */
+@media (max-width:359px){.nav>a,.nav>button{flex:1 1 auto}}
 
 /* tréninky */
 .tr{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding:14px 0;font-size:14px}
