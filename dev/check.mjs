@@ -84,7 +84,12 @@ async function look(page) {
   found.forEach(t => errors.push(`${page.label}: ${t}`));
 }
 
+// Náhozy 100, 140 a 180 v jednom legu: souhrn je počítá jako „tolik a víc“, tabulka jen jednou.
+const D = createRequire(import.meta.url)('../assets/darts.js');
+
 async function smoke() {
+  const st = D.stats({ game: '501', in: 'single', out: 'double' }, 2, [{ starter: 0, darts: [320, 120, 120, 0, 0, 0, 320, 320, 120, 0, 0, 0, 320, 320, 320] }])[0];
+  if ([st.s95, st.s133, st.s170].join() !== '3,2,1') errors.push(`darts.js: náhozy 100, 140, 180 mají souhrn ${st.s95},${st.s133},${st.s170}, čeká se 3,2,1`);
   const html = await readFile(join(ROOT, 'index.html'), 'utf8'), tabs = [...html.matchAll(/id="t-(\w+)"/g)].map(m => m[1]);
   let n = 0;
   const jobs = [];
@@ -105,7 +110,7 @@ async function smoke() {
     ['spravce', 'zapas', ['Přidělit', p => p.locator('[data-catsel]').selectOption({ label: 'Barča' }), p => p.locator('[data-ca=save]').click()], 'Zajišťuje: Barča'],
     ['hrac', 'trenink', ['Přihlásit na trénink'], 'Jdeš na trénink · Přihlášených: 3'],
     ['hrac', 'profil', [fill({ nick: 'Áda' }), 'Uložit přezdívku'], 'Přezdívka uložena'],
-    ['hrac', 'hra', ['Barča'], 'Posledních 5[^]*7 [^]*Jen ze zápasů ukázaných týmu[^]*Barča 3 zápasy'],
+    ['hrac', 'hra', ['Barča'], 'Posledních 5[^]*7 [^]*29 / 17 / 12[^]*Jen ze zápasů ukázaných týmu[^]*Barča 3 zápasy'],
     ['hrac', 'hra', ['Cricket Cut Throat'], 'Zásahy na kolo [1-9]'],
     ['spravce', 'hra', [], 'nemáš uložený žádný zápas[^]*Adam Rychlý 5 zápasů'],   // soukromé zápasy v týmu nejsou
     ['hrac', 'zapasy', [p => p.locator('#matches .mt').first().click(), 'Vrátit na soukromý'], 'zase soukromý'],
