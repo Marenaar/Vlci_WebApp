@@ -1,5 +1,16 @@
 [
  {
+  "version": "3.17",
+  "date": "2026-12-29",
+  "title": "Tréninkové zápasy",
+  "new": [
+   "V Tréninku je nová část Zápasy. Na jednom telefonu si zahrajete 501 Double Out nebo Cricket Cut Throat a zapisuje se každá šipka.",
+   "Soupeřem může být i host mimo tým, stačí napsat jeho jméno.",
+   "Rozehraný zápas jde přerušit a později dohrát.",
+   "Uložený zápas je soukromý. Kdo ho zapsal, může ho ukázat celému týmu."
+  ]
+ },
+ {
   "version": "3.16",
   "date": "2026-12-29",
   "title": "Účast přímo u zápasu",

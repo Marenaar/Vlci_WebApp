@@ -39,6 +39,13 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 - Správce na záložce *Trénink* zadá datum, čas a místo, každý hráč se tam sám přihlásí nebo odhlásí. Vidí jen svou účast a celkový počet přihlášených.
 - Trénink zmizí ze seznamu den po konání. Změna data smaže přihlášení na původní den.
 
+## Tréninkové zápasy (verze 3.17)
+- Jednorázově spusť znovu celý `supabase/setup.sql` (přidá tabulky `practice_matches`, `practice_players` a `practice_legs`, stávající data nechá být). Do té doby část *Trénink → Zápasy* ukazuje, že čeká na aktualizaci databáze.
+- Zápas dvou hráčů na jednom telefonu, soupeř může být host (jen jméno, bez účtu). Hry: 501 Double Out a Cricket Cut Throat, střed je 25 a 50.
+- Rozehraný zápas je jen v telefonu. Do databáze se uloží jednou, až po dohrání. Všechny šipky legu jsou v jednom řádku.
+- Uložený zápas vidí jeho hráči a ten, kdo ho zapsal. Ten ho může ukázat celému týmu. Smazat ho smí on nebo správce.
+- Pravidla a počítání jsou v `assets/darts.js`, obrazovky v `assets/match.js`.
+
 ## Seznam verzí
 `changelog.json`: nová verze se přidává **na začátek** seznamu (pole `new` = nové věci, `fix` = opravy). První záznam se zobrazí v patičce jako aktuální verze. Při změně skriptů nebo stylů zvyš také číslo `?v=` v `index.html`, aby si prohlížeče stáhly čerstvé soubory.
 

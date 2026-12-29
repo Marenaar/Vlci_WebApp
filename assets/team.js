@@ -14,6 +14,7 @@
     bad_season: 'Sezonu napiš ve tvaru 2026/27.', league_exists: 'Liga s tímto číslem už v seznamu je.',
     match_exists: 'Zápas s tímto číslem už v rozpisu je.', bad_opponent: 'Vyplň soupeře.', bad_time: 'Vyplň čas zápasu.',
     bad_date: 'Vyplň datum zápasu.', same_date: 'Nový termín je stejný jako ten dosavadní.', not_found: 'Tenhle záznam už mezitím někdo smazal. Zkus to znovu.',
+    bad_practice: 'Zápas se nepovedlo uložit, údaje nejsou úplné.',
     bad_training_date: 'Trénink musí být dnes nebo později.', bad_training_time: 'Vyplň čas tréninku.', bad_place: 'Vyplň místo tréninku.',
     no_fn: 'Tahle část čeká na aktualizaci databáze. Správce musí v Supabase znovu spustit soubor setup.sql.'
   };
@@ -541,6 +542,7 @@
 
   main.addEventListener('submit', async e => {
     e.preventDefault();
+    if (e.target.closest('#matches')) return;              // tréninkové zápasy řeší match.js
     const f = e.target, v = n => f.elements[n].value, kind = f.dataset.f;
     const box = f.closest('#mine') ? 'me' : f.closest('#admin') ? 'adm' : f.closest('#training') ? 'tr' : 'prof';
     const btn = f.querySelector('button:not([type=button])');
@@ -605,6 +607,10 @@
     if (e.target.name !== 'unknown') return;
     const d = e.target.form.elements.date; d.disabled = e.target.checked; if (e.target.checked) d.value = '';
   });
+
+  // Pro match.js (tréninkové zápasy): stejné přihlášení, volání serveru i hlášky.
+  window.VLCI_TEAM = { configured, rpc, errText, session: () => S,
+    expired() { S = null; trEdit = trAsk = null; save(); say('prof', 'Přihlášení vypršelo, přihlas se znovu.'); return renderAll(); } };
 
   let drawn = Promise.resolve();
   const reload = async () => { await window.VLCI_RELOAD(); await drawn; };   // loadData vyvolá vlci-data → init
