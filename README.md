@@ -34,6 +34,11 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 - Změna data zápasu smaže odpovědi v docházce na původní den a občerstvení přesune na nový termín.
 - Nová sezona: *Správa → Liga → Přidat ligu nebo sezonu*, vlož odkaz na rozpis ligy. Data se stáhnou do 3 hodin, nebo hned po ručním spuštění workflow.
 
+## Tréninky (verze 3.12)
+- Jednorázově spusť znovu celý `supabase/setup.sql` (přidá tabulky `trainings` a `training_players`, stávající data nechá být). Do té doby záložka *Trénink* ukazuje, že čeká na aktualizaci databáze.
+- Správce na záložce *Trénink* zadá datum, čas a místo, každý hráč se tam sám přihlásí nebo odhlásí. Vidí jen svou účast a celkový počet přihlášených.
+- Trénink zmizí ze seznamu den po konání. Změna data smaže přihlášení na původní den.
+
 ## Seznam verzí
 `changelog.json`: nová verze se přidává **na začátek** seznamu (pole `new` = nové věci, `fix` = opravy). První záznam se zobrazí v patičce jako aktuální verze. Při změně skriptů nebo stylů zvyš také číslo `?v=` v `index.html`, aby si prohlížeče stáhly čerstvé soubory.
 

@@ -369,6 +369,92 @@ grant execute on function schedule(), admin_save_league(uuid, int, int, text, te
   admin_save_fixture(uuid, int, int, int, int, date, text, boolean, text, text, date, boolean),
   admin_delete_fixture(uuid, int, date) to anon;
 
+-- ---------- tréninky ----------
+create table if not exists trainings (
+  id serial primary key,
+  train_date date not null,
+  train_time text not null,
+  place text not null
+);
+-- Řádek = hráč je na trénink přihlášený, odhlášením se smaže.
+create table if not exists training_players (
+  training_id int not null references trainings(id) on delete cascade,
+  player_id int not null references players(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (training_id, player_id)
+);
+alter table trainings enable row level security;
+alter table training_players enable row level security;
+
+-- Dnešek podle českého času (databáze běží v UTC).
+create or replace function _today() returns date language sql stable as $$
+  select (now() at time zone 'Europe/Prague')::date
+$$;
+revoke all on function _today() from public, anon, authenticated;
+
+-- Dnešní a budoucí tréninky. Vrací jen počet přihlášených a jestli je přihlášený volající, jména ostatních se do webu neposílají.
+create or replace function training_list(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players;
+begin
+  p := _auth(p_token);
+  return (select coalesce(json_agg(json_build_object('id', t.id, 'date', t.train_date, 'time', t.train_time, 'place', t.place,
+            'count', (select count(*) from training_players tp join players pl on pl.id = tp.player_id where tp.training_id = t.id and pl.active),
+            'mine', exists (select 1 from training_players tp where tp.training_id = t.id and tp.player_id = p.id))
+            order by t.train_date, t.train_time, t.id), '[]'::json)
+          from trainings t where t.train_date >= _today());
+end $$;
+
+-- Každý přihlašuje a odhlašuje jen sám sebe.
+create or replace function set_training(p_token uuid, p_training int, p_in boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players;
+begin
+  p := _auth(p_token);
+  if not exists (select 1 from trainings where id = p_training and train_date >= _today()) then raise exception 'not_found'; end if;
+  if p_in then
+    insert into training_players(training_id, player_id) values (p_training, p.id) on conflict do nothing;
+  else
+    delete from training_players where training_id = p_training and player_id = p.id;
+  end if;
+  return json_build_object('ok', true);
+end $$;
+
+-- p_id = null → nový trénink. Při změně data se přihlášení smažou, platila pro původní den.
+create or replace function admin_save_training(p_token uuid, p_id int, p_date date, p_time text, p_place text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players; prev date; nid int := p_id;
+begin
+  p := _auth(p_token);
+  if not p.is_admin then raise exception 'forbidden'; end if;
+  if p_date is null or p_date < _today() then raise exception 'bad_training_date'; end if;
+  if coalesce(p_time, '') !~ '^([01]\d|2[0-3]):[0-5]\d$' then raise exception 'bad_training_time'; end if;
+  if length(trim(coalesce(p_place, ''))) = 0 or length(trim(p_place)) > 120 then raise exception 'bad_place'; end if;
+  if p_id is null then
+    insert into trainings(train_date, train_time, place) values (p_date, p_time, trim(p_place)) returning id into nid;
+  else
+    select train_date into prev from trainings where id = p_id for update;
+    if not found then raise exception 'not_found'; end if;
+    update trainings set train_date = p_date, train_time = p_time, place = trim(p_place) where id = p_id;
+    if prev <> p_date then delete from training_players where training_id = p_id; end if;
+  end if;
+  return json_build_object('id', nid);
+end $$;
+
+create or replace function admin_delete_training(p_token uuid, p_id int) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players;
+begin
+  p := _auth(p_token);
+  if not p.is_admin then raise exception 'forbidden'; end if;
+  delete from trainings where id = p_id;
+  if not found then raise exception 'not_found'; end if;
+  return json_build_object('ok', true);
+end $$;
+
+grant execute on function training_list(uuid), set_training(uuid, int, boolean),
+  admin_save_training(uuid, int, date, text, text), admin_delete_training(uuid, int) to anon;
+
 -- ---------- úvodní hráči (soupiska ze sipky.org) + účet správce ----------
 -- Spustí se jen na prázdné tabulce. Úvodní PINy se vypíšou jako výsledek tohoto dotazu.
 with names(n, adm, pl) as (

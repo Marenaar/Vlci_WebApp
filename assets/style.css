@@ -121,6 +121,15 @@ a.sp:hover b{color:var(--hi);text-decoration:underline;text-underline-offset:3px
 .sp-url{overflow-wrap:anywhere}
 /* telefony: 6 položek se ve verzálkách nevejde (při 430 px se popisky téměř dotýkají) */
 @media (max-width:480px){.nav a{letter-spacing:0;text-transform:none}}
-/* správci mají 7 položek: šířka podle popisku místo stejných sloupců */
-.nav.adm a{flex:1 1 auto}
-@media (max-width:359px){.nav.adm a{font-size:11px}}
+/* hráči mají 7 položek a správci 8: šířka podle popisku místo stejných sloupců */
+.nav a{flex:1 1 auto}
+@media (max-width:359px){.nav a{font-size:11px}}
+@media (max-width:399px){.nav.adm a{font-size:11px}}
+@media (max-width:359px){.nav.adm a{font-size:10px}}
+
+/* tréninky */
+.tr{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding:12px 0 6px;font-size:14px}
+.tr .top{gap:12px;align-items:flex-start}.tr .top>span{min-width:0;overflow-wrap:anywhere}
+.tr .top b{font-size:16px;color:var(--hi)}
+.tr .top .lnk{align-self:flex-start;padding:0;flex:none;margin-top:-10px}
+.tr .rev{width:100%}
