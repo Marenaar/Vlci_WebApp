@@ -40,6 +40,9 @@ form{display:flex;flex-direction:column;gap:12px}
 label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--dim)}
 label.chk{flex-direction:row;align-items:center;gap:8px}
 input,select{font:16px 'Inter',sans-serif;min-height:44px;padding:0 12px;background:var(--bg);color:var(--hi);border:1px solid var(--field);border-radius:0}
+/* iPhone kreslí datum a čas jako vlastní prvek: širší než sloupec, nižší než ostatní pole a s textem uprostřed */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;width:100%;min-width:0;height:44px}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
 input:hover,select:hover{border-color:var(--dim)}
 input::placeholder{color:var(--dim)}
 input[type=checkbox]{min-height:0;width:18px;height:18px}
