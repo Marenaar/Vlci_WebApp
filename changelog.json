@@ -1,5 +1,16 @@
 [
  {
+  "version": "3.16",
+  "date": "2026-12-29",
+  "title": "Účast přímo u zápasu",
+  "new": [
+   "Tlačítka Hraju, Nehraju a Možná jsou přímo v kartě příštího zápasu. Nepřihlášení se tam rovnou přihlásí.",
+   "Svoji odpověď můžeš vzít zpět tlačítkem Zrušit odpověď.",
+   "Správce vidí v docházce jen odpovědi. Odpověď hráče změní přes Změnit a Uložit, takže ji nepřepíše omylem. Může ji i vrátit na Bez odpovědi.",
+   "V seznamu týmu vidíš i sebe."
+  ]
+ },
+ {
   "version": "3.15",
   "date": "2026-12-29",
   "title": "Datum a čas na iPhonu",

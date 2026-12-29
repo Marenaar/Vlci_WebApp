@@ -62,10 +62,21 @@ input[type=checkbox]{min-height:0;width:18px;height:18px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{font:600 13px 'Inter',sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--field);background:transparent;color:var(--sand);cursor:pointer}
 .seg button:hover{border-color:var(--hi);color:var(--hi)}
-.you{display:flex;flex-direction:column;gap:8px;padding-bottom:6px}
 .seg.big{display:grid;grid-template-columns:repeat(3,1fr)}
 .seg.big button{min-height:52px;font-size:15px}
 .seg button.act{background:var(--sand);color:var(--bg);border-color:var(--sand)}
+/* příští zápas: nahoře údaje, pod linkou moje účast */
+#next,#mine{display:flex;flex-direction:column;gap:10px}
+#mine:empty{display:none}
+#mine{border-top:1px solid var(--line);padding-top:14px}
+/* správce: změna odpovědi hráče se otevře pod řádkem a platí až po uložení */
+.pr.att{flex-wrap:nowrap}
+.pr.att>.tag{flex:0 0 108px}
+.pr.att>.lnk{flex:0 0 48px;align-self:center;text-align:right}
+#mine>.lnk{margin:-6px 0 -10px}
+.ae{margin-bottom:12px}
+.ae .opts{display:grid;grid-template-columns:repeat(2,1fr)}
+.ae .end{border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
 /* stav (ne tlačítko): tečka + text */
 .tag{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap;flex:none}
 .tag::before{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid currentColor;box-sizing:border-box}
