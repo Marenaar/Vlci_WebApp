@@ -433,7 +433,7 @@
       <button class="act" data-adm="${a}" data-id="${x.id}" data-ok="1">${yes}</button><button data-adm="cancel" data-id="${x.id}">Zrušit</button></div></div>`;
   }
 
-  const mk = (id, name, pin) => ({ id, name, pin, text: `Ahoj ${name}, tvůj dočasný PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, klepni dole na Více, pak na Profil, vyber své jméno a přihlas se. Appka tě hned vyzve, ať si nastavíš vlastní PIN.` });
+  const mk = (id, name, pin) => ({ id, name, pin, text: `Ahoj ${name}, tvůj dočasný PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, klepni vpravo nahoře na Profil (ikona postavy), vyber své jméno a přihlas se. Appka tě hned vyzve, ať si nastavíš vlastní PIN.` });
 
   async function adminAction(b) {
     const a = b.dataset.adm, id = +b.dataset.id, pl = adm.find(x => x.id === id);

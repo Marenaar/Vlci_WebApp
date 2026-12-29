@@ -15,29 +15,20 @@ const announce = t => { const l = $('#live'); if (l) { l.textContent = ''; setTi
 const syncCz = s => { const m = /(\d+)\.(\d+)\.\d{4}\s+(\d+):(\d+)/.exec(s || ''); return m ? `${+m[1]}. ${+m[2]}. v ${+m[3]}:${m[4]}` : esc(s || ''); };
 
 /* ---------- záložky (hash: #zapas #trenink #zapasy #tabulka #historie #statistiky #profil #sprava) ---------- */
-const TABS = ['zapas', 'trenink', 'zapasy', 'tabulka', 'historie', 'statistiky', 'hra', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům; co není v dolní liště, je v panelu Více
+const TABS = ['zapas', 'trenink', 'zapasy', 'tabulka', 'historie', 'statistiky', 'hra', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům, „profil“ je vpravo v hlavičce
 let prevTab = 'zapas';
-const moreBtn = $('#more-btn'), moreMenu = $('#more-menu'), scrim = $('#scrim');
-const setMore = on => { moreMenu.hidden = scrim.hidden = !on; moreBtn.setAttribute('aria-expanded', on); };
-moreBtn.addEventListener('click', () => setMore(moreMenu.hidden));
-scrim.addEventListener('click', () => setMore(false));
-moreMenu.addEventListener('click', e => { if (e.target.closest('a')) { setMore(false); moreBtn.focus({ preventScroll: true }); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreMenu.hidden) { setMore(false); moreBtn.focus(); } });
-document.addEventListener('focusin', e => { if (!moreMenu.hidden && !e.target.closest('.nav')) setMore(false); });
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
   const shown = cur === 'verze' ? prevTab : cur, inNav = { historie: 'tabulka', zapasy: 'trenink', statistiky: 'hra' }[shown] || shown;   // Tabulka a Historie jsou v menu společně jako Liga, Termíny a Zápasy jako Trénink, Trénink a Docházka (hra, statistiky) jako Statistiky
   TABS.forEach(x => {
     document.getElementById('t-' + x).hidden = x !== cur;
-    const a = document.querySelector(`.nav [data-t="${x}"]`);
+    const a = document.querySelector(`.nav [data-t="${x}"], header [data-t="${x}"]`);
     if (a) { if (x === inNav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   });
   $('#liga').hidden = cur !== 'tabulka' && cur !== 'historie';
   $('#treninky').hidden = cur !== 'trenink' && cur !== 'zapasy';
   $('#staty').hidden = cur !== 'statistiky' && cur !== 'hra';
   document.querySelectorAll('.sw a').forEach(a => { if (a.hash === '#' + cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  moreBtn.classList.toggle('cur', !!moreMenu.querySelector('[aria-current]'));   // otevřená stránka z panelu Více
-  setMore(false);
   const back = document.querySelector('#changelog [data-back]');
   if (back) back.href = '#' + prevTab;
   if (cur !== 'verze') prevTab = cur;
@@ -202,13 +193,15 @@ function renderSponsors(list) {
 const loadSponsors = () => fetch('sponzori.json', { cache: 'no-cache' }).then(r => r.json()).then(renderSponsors)
   .catch(() => { $('#sponsors').innerHTML = '<h2 class="h">Sponzoři</h2><p class="err" role="alert">Seznam sponzorů se nepodařilo načíst.</p><button class="b" data-reload>Zkusit znovu</button>'; });
 
-/* ---------- obnovení (tlačítko v hlavičce, návrat do appky) ---------- */
+/* ---------- obnovení (přetažení dolů, návrat do appky) ---------- */
 let lastLoad = Date.now(), busy = false;
+const ptr = $('#ptr'), PULL = 64;                                                // o kolik musí značka sjet, aby se po puštění obnovilo
+const setPtr = d => { ptr.style.setProperty('--d', d + 'px'); ptr.style.setProperty('--r', d * 4 + 'deg'); ptr.classList.toggle('on', d > 0); ptr.classList.toggle('ready', d >= PULL); };
 async function refresh(manual) {
   if (busy) return;
   busy = true;
-  const b = $('#refresh');
-  b.setAttribute('aria-busy', 'true'); b.disabled = true;
+  const seen = manual && new Promise(ok => setTimeout(ok, 500));                 // ať značka jen neproblikne
+  if (manual) { setPtr(PULL); ptr.setAttribute('aria-busy', 'true'); }
   try {
     const log = await loadLog().catch(() => null);
     if (log && VER && log[0].version !== VER) { location.reload(); return; }   // vyšla nová verze appky
@@ -218,11 +211,35 @@ async function refresh(manual) {
     loadSponsors();
     lastLoad = Date.now();
     if (manual) announce(ok ? 'Data obnovena.' : 'Obnovení se nepovedlo.');
+    await seen;
   } finally {
-    busy = false; b.removeAttribute('aria-busy'); b.disabled = false;
+    busy = false; ptr.removeAttribute('aria-busy'); setPtr(0);
   }
 }
-$('#refresh').addEventListener('click', () => refresh(true));
+// Tah začíná jen úplně nahoře, jedním prstem a svisle. Neplatí při zadávání šipek ani s rozepsaným formulářem, ten by obnovení smazalo.
+let pull = null;
+const typed = () => [...document.querySelectorAll('.tab:not([hidden]) form input')].some(i => i.value !== i.defaultValue || i.checked !== i.defaultChecked);
+const endPull = go => {
+  if (!pull) return;
+  const d = pull.d; pull = null; ptr.classList.remove('drag');
+  if (go && d >= PULL) refresh(true); else if (!busy) setPtr(0);
+};
+document.addEventListener('touchstart', e => {
+  if (e.touches.length > 1) return endPull(false);
+  if (busy || scrollY > 0 || (window.visualViewport && visualViewport.scale > 1.01) || document.body.classList.contains('playing') || e.target.closest('.nav') || typed()) return;
+  pull = { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0, on: false };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!pull) return;
+  const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
+  if (busy || (!pull.on && (dy <= Math.abs(dx) || !e.cancelable))) return endPull(false);   // posun stránky nebo tah do strany
+  pull.on = true;
+  if (e.cancelable) e.preventDefault();                                          // jinak by stránku natahoval i prohlížeč
+  ptr.classList.add('drag');
+  setPtr(pull.d = Math.max(0, Math.min(90, dy / 2)));
+}, { passive: false });
+document.addEventListener('touchend', () => endPull(true));
+document.addEventListener('touchcancel', () => endPull(false));
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastLoad > 5 * 60e3) refresh(false); });
 
 /* ---------- kalendář ---------- */
