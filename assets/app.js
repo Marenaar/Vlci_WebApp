@@ -14,8 +14,8 @@ const announce = t => { const l = $('#live'); if (l) { l.textContent = ''; setTi
 // „2.12.2026 03:48“ → „2. 12. v 3:48“
 const syncCz = s => { const m = /(\d+)\.(\d+)\.\d{4}\s+(\d+):(\d+)/.exec(s || ''); return m ? `${+m[1]}. ${+m[2]}. v ${+m[3]}:${m[4]}` : esc(s || ''); };
 
-/* ---------- záložky (hash: #zapas #trenink #tabulka #historie #statistiky #profil #sprava) ---------- */
-const TABS = ['zapas', 'trenink', 'tabulka', 'historie', 'statistiky', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům; co není v dolní liště, je v panelu Více
+/* ---------- záložky (hash: #zapas #trenink #zapasy #tabulka #historie #statistiky #profil #sprava) ---------- */
+const TABS = ['zapas', 'trenink', 'zapasy', 'tabulka', 'historie', 'statistiky', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům; co není v dolní liště, je v panelu Více
 let prevTab = 'zapas';
 const moreBtn = $('#more-btn'), moreMenu = $('#more-menu'), scrim = $('#scrim');
 const setMore = on => { moreMenu.hidden = scrim.hidden = !on; moreBtn.setAttribute('aria-expanded', on); };
@@ -26,14 +26,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreMenu.
 document.addEventListener('focusin', e => { if (!moreMenu.hidden && !e.target.closest('.nav')) setMore(false); });
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
-  const shown = cur === 'verze' ? prevTab : cur, inNav = shown === 'historie' ? 'tabulka' : shown;   // Tabulka a Historie jsou v menu společně jako Liga
+  const shown = cur === 'verze' ? prevTab : cur, inNav = { historie: 'tabulka', zapasy: 'trenink' }[shown] || shown;   // Tabulka a Historie jsou v menu společně jako Liga, Termíny a Zápasy jako Trénink
   TABS.forEach(x => {
     document.getElementById('t-' + x).hidden = x !== cur;
     const a = document.querySelector(`.nav [data-t="${x}"]`);
     if (a) { if (x === inNav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   });
   $('#liga').hidden = cur !== 'tabulka' && cur !== 'historie';
-  document.querySelectorAll('#liga a').forEach(a => { if (a.hash === '#' + cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  $('#treninky').hidden = cur !== 'trenink' && cur !== 'zapasy';
+  document.querySelectorAll('.sw a').forEach(a => { if (a.hash === '#' + cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   moreBtn.classList.toggle('cur', !!moreMenu.querySelector('[aria-current]'));   // otevřená stránka z panelu Více
   setMore(false);
   const back = document.querySelector('#changelog [data-back]');
