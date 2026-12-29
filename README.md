@@ -42,6 +42,8 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 ## Tréninkové zápasy (verze 3.17)
 - Jednorázově spusť znovu celý `supabase/setup.sql` (přidá tabulky `practice_matches`, `practice_players` a `practice_legs`, stávající data nechá být). Do té doby část *Trénink → Zápasy* ukazuje, že čeká na aktualizaci databáze.
 - Zápas dvou hráčů na jednom telefonu, soupeř může být host (jen jméno, bez účtu). Hry: 501 Double Out a Cricket Cut Throat, střed je 25 a 50.
+- Od verze 3.18 jde hrát na sety a zvolit, jestli za vyrovnaného stavu na legy rozhodne další leg, nebo rozdíl dvou legů (platí v každém setu). Je potřeba znovu spustit celý `supabase/setup.sql`.
+- V 501 appka radí zavření podle zbytku a počtu zbývajících šipek (`finish` v `assets/darts.js`; doporučené cesty jdou upravit v tabulce `CHART`).
 - Rozehraný zápas je jen v telefonu. Do databáze se uloží jednou, až po dohrání. Všechny šipky legu jsou v jednom řádku.
 - Uložený zápas vidí jeho hráči a ten, kdo ho zapsal. Ten ho může ukázat celému týmu. Smazat ho smí on nebo správce.
 - Pravidla a počítání jsou v `assets/darts.js`, obrazovky v `assets/match.js`.

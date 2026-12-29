@@ -73,8 +73,62 @@
     });
     return out;
   }
+  // Nápověda zavření: běžně doporučované cesty na double pro tři šipky. Kde v tabulce nic není (nebo zbývá míň šipek),
+  // vybere se cesta s nejnižší cenou: každá šipka navíc něco stojí, zavírá se nejradši na D20 a D16, cestou je single jistější než triple.
+  const CHART = { 61: 'T15 D8', 62: 'T10 D16', 63: 'T13 D12', 64: 'T16 D8', 65: 'T19 D4', 66: 'T10 D18', 67: 'T17 D8', 68: 'T20 D4', 69: 'T19 D6', 70: 'T18 D8',
+    71: 'T13 D16', 72: 'T16 D12', 74: 'T14 D16', 75: 'T17 D12', 78: 'T18 D12', 79: 'T19 D11', 95: 'T19 D19', 99: 'T19 S10 D16', 101: 'T17 S10 D20',
+    121: 'T20 T11 D14', 122: 'T18 T18 D7', 123: 'T19 T16 D9', 124: 'T20 T16 D8', 125: 'T18 T13 D16', 126: 'T19 T19 D6', 127: 'T20 T17 D8', 128: 'T18 T14 D16',
+    129: 'T19 T16 D12', 130: 'T20 T18 D8', 131: 'T20 T13 D16', 132: 'T20 T16 D12', 134: 'T20 T14 D16', 135: 'T20 T17 D12', 139: 'T19 T14 D20', 142: 'T20 T14 D20',
+    145: 'T20 T15 D20', 148: 'T20 T16 D20' };
+  const CODES = [225, 125, ...[3, 2, 1].flatMap(m => Array.from({ length: 20 }, (_, i) => m * 100 + 20 - i))];
+  const LAST = { 20: 0, 16: 0, 18: 2, 12: 2, 10: 2, 8: 2, 14: 3, 4: 3, 6: 3, 25: 8 }, TRIPLE = { 20: 2, 19: 2.5, 18: 3, 17: 3.5, 16: 4.5, 15: 5 };
+  const lastCost = d => mult(d) === 2 ? LAST[field(d)] ?? (field(d) % 2 ? 3.5 : 4) : mult(d) === 1 ? 0 : 3;
+  const wayCost = d => d === 125 ? 2.5 : d === 225 ? 6 : mult(d) === 1 ? 1 - field(d) / 100 : mult(d) === 3 ? TRIPLE[field(d)] ?? 6 : 5.5;
+  function best(rem, left, rule) {
+    let r = null;
+    for (const d of CODES) {
+      const v = value(d), end = v === rem;
+      if (v > rem || (end && !fits(d, rule)) || (!end && left === 1)) continue;
+      const rest = end ? null : best(rem - v, left - 1, rule);
+      if (!end && !rest) continue;
+      const cost = 3 + (end ? lastCost(d) : wayCost(d) + rest.cost);
+      if (!r || cost < r.cost) r = { cost, darts: end ? [d] : [d, ...rest.darts] };
+    }
+    if (r) r.darts = [...r.darts.slice(0, -1).sort((x, y) => value(y) - value(x)), r.darts[r.darts.length - 1]];   // nejtěžší pole první
+    return r;
+  }
+  function route(rem, left, rule) {
+    const known = rule === 'double' && CHART[rem] && CHART[rem].split(' ');
+    return known && known.length <= left ? { darts: known.map(t => 100 * ' SDT'.indexOf(t[0]) + +t.slice(1)) } : best(rem, left, rule);
+  }
+  const seen = {};
+  // { darts, setup }: setup = teď zavřít nejde, poslední šipkou si jde nechat dobrý double na příště. Nic = null.
+  function finish(rem, left, rule) {
+    if (rem > 180 || rem < 1 || left < 1) return null;
+    const k = `${rem}/${left}/${rule}`;
+    if (k in seen) return seen[k];
+    const r = route(rem, left, rule);
+    if (r) return (seen[k] = { darts: r.darts, setup: false });
+    const next = left === 1 && rule === 'double' && [20, 16, 18, 12, 10, 8].map(f => rem - 2 * f).find(v => v >= 1 && v <= 20);
+    return (seen[k] = next ? { darts: [100 + next], setup: true, rest: rem - next } : null);
+  }
+
+  // Stav zápasu z vítězů legů. cfg: need = legů k výhře (setu), sets = setů k výhře (1 = bez setů),
+  // by2 = za vyrovnaného stavu se hraje až do rozdílu dvou legů, jinak rozhodne jeden další leg.
+  function score(cfg, n, winners) {
+    const zero = () => Array(n).fill(0), s = { legs: zero(), sets: zero(), total: zero(), log: [], champion: -1 };
+    for (const w of winners) {
+      if (s.champion >= 0) break;
+      s.legs[w]++; s.total[w]++;
+      const lead = s.legs[w] - Math.max(...s.legs.filter((_, i) => i !== w));
+      if (s.legs[w] < cfg.need || (cfg.by2 && cfg.need > 1 && lead < 2)) continue;
+      s.sets[w]++; s.log.push(s.legs); s.legs = zero();
+      if (s.sets[w] === (cfg.sets || 1)) s.champion = w;
+    }
+    return s;
+  }
   const avg = o => o.darts ? 3 * (o.points ?? o.marks) / o.darts : 0;
 
-  const api = { TARGETS, mult, field, value, label, leg, stats, avg };
+  const api = { TARGETS, mult, field, value, label, leg, stats, score, finish, avg };
   if (typeof module !== 'undefined') module.exports = api; else root.DARTS = api;
 })(typeof window === 'undefined' ? globalThis : window);

@@ -469,6 +469,8 @@ create table if not exists practice_matches (
   legs_to_win smallint not null,
   is_public boolean not null default false   -- true = vidí celý tým, false = jen hráči zápasu a kdo ho zapsal
 );
+alter table practice_matches add column if not exists sets_to_win smallint not null default 1;   -- 1 = bez setů; legs_to_win pak platí pro každý set
+alter table practice_matches add column if not exists by_two boolean not null default false;     -- za vyrovnaného stavu se hraje do rozdílu dvou legů
 create table if not exists practice_players (
   match_id int not null references practice_matches(id) on delete cascade,
   pos smallint not null,                     -- pořadí hráče od 0
@@ -479,6 +481,7 @@ create table if not exists practice_players (
   stats jsonb not null default '{}',
   primary key (match_id, pos)
 );
+alter table practice_players add column if not exists sets smallint not null default 0;
 create index if not exists practice_players_player on practice_players(player_id);
 -- Všechny šipky legu v pořadí, jak padly: násobek * 100 + pole (T20 = 320, střed 125 a 225, mimo = 0).
 create table if not exists practice_legs (
@@ -502,9 +505,9 @@ $$;
 create or replace function _practice_json(m practice_matches, p players) returns json
 language sql stable security definer set search_path = public as $$
   select json_build_object('id', m.id, 'played_at', m.played_at, 'game', m.game, 'in', m.in_rule, 'out', m.out_rule,
-    'legs_to_win', m.legs_to_win, 'is_public', m.is_public,
+    'legs_to_win', m.legs_to_win, 'sets_to_win', m.sets_to_win, 'by_two', m.by_two, 'is_public', m.is_public,
     'mine', m.created_by is not distinct from p.id, 'can_delete', p.is_admin or m.created_by is not distinct from p.id,
-    'players', (select json_agg(json_build_object('id', pp.player_id, 'legs', pp.legs, 'stats', pp.stats, 'guest', pp.guest_name is not null,
+    'players', (select json_agg(json_build_object('id', pp.player_id, 'legs', pp.legs, 'sets', pp.sets, 'stats', pp.stats, 'guest', pp.guest_name is not null,
                   'name', coalesce(pp.guest_name, nullif(pl.nickname, ''), pl.name, 'Bývalý hráč')) order by pp.pos)
                 from practice_players pp left join players pl on pl.id = pp.player_id where pp.match_id = m.id))
 $$;
@@ -521,7 +524,7 @@ begin
              order by m.played_at desc, m.id desc limit 21 offset greatest(coalesce(p_offset, 0), 0)),
        top as (select * from v order by played_at desc, id desc limit 20)
   select (select count(*) from v), (select coalesce(json_agg(_practice_json(top.m, p) order by played_at desc, id desc), '[]'::json) from top) into n, r;
-  return json_build_object('matches', r, 'more', n > 20,
+  return json_build_object('matches', r, 'more', n > 20, 'sets', true,          -- sets = databáze umí sety
     'players', (select coalesce(json_agg(json_build_object('id', id, 'name', name, 'nickname', nickname) order by name), '[]'::json)
                 from players where active and plays));
 end $$;
@@ -537,19 +540,20 @@ begin
     (select json_agg(json_build_object('starter', starter, 'winner', winner, 'darts', darts) order by leg) from practice_legs where match_id = m.id));
 end $$;
 
--- p_match: { client_id, played_at, game, in, out, legs_to_win, is_public, players: [{ id | guest, stats }], legs: [{ starter, winner, darts }] }
+-- p_match: { client_id, played_at, game, in, out, legs_to_win, sets_to_win, by_two, is_public, players: [{ id | guest, stats }], legs: [{ starter, winner, darts }] }
 create or replace function save_practice(p_token uuid, p_match jsonb) returns json
 language plpgsql security definer set search_path = public as $$
 declare
   p players; nid int; need int := (p_match->>'legs_to_win')::int; pls jsonb := p_match->'players'; lgs jsonb := p_match->'legs';
-  n int; won int[]; x jsonb; i int; w int;
+  sets int := coalesce((p_match->>'sets_to_win')::int, 1); two boolean := coalesce((p_match->>'by_two')::boolean, false);
+  n int; won int[]; lg int[]; st int[]; x jsonb; i int; w int;
 begin
   p := _auth(p_token);
   if coalesce(p_match->>'game', '') not in ('501', 'cricket_ct') or coalesce(p_match->>'in', '') not in ('single', 'double', 'master')
-     or coalesce(p_match->>'out', '') not in ('single', 'double', 'master') or coalesce(need, 0) not between 1 and 20
+     or coalesce(p_match->>'out', '') not in ('single', 'double', 'master') or coalesce(need, 0) not between 1 and 20 or sets not between 1 and 20
      or jsonb_typeof(pls) is distinct from 'array' or jsonb_typeof(lgs) is distinct from 'array' then raise exception 'bad_practice'; end if;
   n := jsonb_array_length(pls);
-  if n not between 2 and 8 or jsonb_array_length(lgs) not between need and n * (need - 1) + 1 then raise exception 'bad_practice'; end if;
+  if n not between 2 and 8 or jsonb_array_length(lgs) not between need * sets and 500 then raise exception 'bad_practice'; end if;
 
   -- hráči: každý nejvýš jednou, aspoň jeden z týmu, host musí mít jméno
   if (select count(*) from jsonb_array_elements(pls) e where e->>'id' is not null) = 0
@@ -559,30 +563,33 @@ begin
                         else not exists (select 1 from players where id = (e->>'id')::int) end)
   then raise exception 'bad_practice'; end if;
 
-  -- legy: platné šipky a na konci právě jeden vítěz, který vyhrál i poslední leg
-  won := array_fill(0, array[n]);
+  -- legy: platné šipky; zápas končí přesně posledním legem (won = legy celkem, lg = legy v setu, st = sety)
+  won := array_fill(0, array[n]); lg := won; st := won;
   for i in 0 .. jsonb_array_length(lgs) - 1 loop
     x := lgs->i; w := (x->>'winner')::int;
-    if w is null or w not between 0 and n - 1 or coalesce((x->>'starter')::int, -1) not between 0 and n - 1 or need = any(won)
+    if w is null or w not between 0 and n - 1 or coalesce((x->>'starter')::int, -1) not between 0 and n - 1 or sets = any(st)
        or jsonb_typeof(x->'darts') is distinct from 'array' or jsonb_array_length(x->'darts') not between 1 and 3000
        or exists (select 1 from jsonb_array_elements_text(x->'darts') d where not (d::int in (0, 125, 225)
                   or (d::int / 100 between 1 and 3 and d::int % 100 between 1 and 20)))
     then raise exception 'bad_practice'; end if;
-    won[w + 1] := won[w + 1] + 1;
+    won[w + 1] := won[w + 1] + 1; lg[w + 1] := lg[w + 1] + 1;
+    if lg[w + 1] >= need and (not two or need = 1 or lg[w + 1] - 2 >= (select max(v) from unnest(lg) with ordinality t(v, o) where o <> w + 1)) then
+      st[w + 1] := st[w + 1] + 1; lg := array_fill(0, array[n]);
+    end if;
   end loop;
-  if not need = any(won) then raise exception 'bad_practice'; end if;
+  if not sets = any(st) then raise exception 'bad_practice'; end if;
 
-  insert into practice_matches(client_id, created_by, played_at, game, in_rule, out_rule, legs_to_win, is_public)
+  insert into practice_matches(client_id, created_by, played_at, game, in_rule, out_rule, legs_to_win, sets_to_win, by_two, is_public)
   values ((p_match->>'client_id')::uuid, p.id, least(now(), coalesce((p_match->>'played_at')::timestamptz, now())),
-          p_match->>'game', p_match->>'in', p_match->>'out', need, coalesce((p_match->>'is_public')::boolean, false))
+          p_match->>'game', p_match->>'in', p_match->>'out', need, sets, two, coalesce((p_match->>'is_public')::boolean, false))
   on conflict (client_id) do nothing returning id into nid;
   if nid is null then                                       -- už uložený, jen se ztratila odpověď
     select id into nid from practice_matches where client_id = (p_match->>'client_id')::uuid and created_by = p.id;
     if nid is null then raise exception 'bad_practice'; end if;
     return json_build_object('id', nid);
   end if;
-  insert into practice_players(match_id, pos, side, player_id, guest_name, legs, stats)
-  select nid, o - 1, o - 1, (e->>'id')::int, case when e->>'id' is null then trim(e->>'guest') end, won[o], coalesce(e->'stats', '{}')
+  insert into practice_players(match_id, pos, side, player_id, guest_name, legs, sets, stats)
+  select nid, o - 1, o - 1, (e->>'id')::int, case when e->>'id' is null then trim(e->>'guest') end, won[o], st[o], coalesce(e->'stats', '{}')
     from jsonb_array_elements(pls) with ordinality t(e, o);
   insert into practice_legs(match_id, leg, starter, winner, darts)
   select nid, o - 1, (e->>'starter')::int, (e->>'winner')::int,

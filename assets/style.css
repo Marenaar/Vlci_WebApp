@@ -171,7 +171,7 @@ a.sp:hover b{color:var(--hi);text-decoration:underline;text-underline-offset:3px
 /* tréninkové zápasy: seznam, nový zápas, souhrn */
 fieldset{border:0;margin:0;padding:0;min-width:0}
 legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--dim)}
-.seg.two,.seg.five{display:grid;gap:6px}.seg.five{grid-template-columns:repeat(5,1fr)}
+.seg.two,.seg.five{display:grid;gap:6px}.seg.five{grid-template-columns:repeat(5,minmax(0,1fr))}.seg.five button{padding:0 2px}
 .seg.two button{min-width:0;overflow-wrap:anywhere;padding:6px 8px}
 #matches>.b{align-self:flex-start}
 .mts{display:flex;flex-direction:column}
@@ -205,11 +205,14 @@ legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--dim)}
 .pl.on .pl-n{font-weight:600}
 .pl-r{font-size:44px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
 .pl.on .pl-r{color:var(--hi)}
+.pl-m{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.pl-s{font-size:12px;line-height:1.5;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.pl-s b{font-size:15px;margin-left:2px}
 .pl small{font-size:12px;display:block;font-variant-numeric:tabular-nums}
 .vis{display:grid;grid-template-columns:repeat(3,1fr) 64px;gap:6px;align-items:center;font-variant-numeric:tabular-nums}
 .vis span{display:grid;place-items:center;height:38px;border:1px dashed var(--field);font-weight:600}
 .vis span.in{border-style:solid;color:var(--hi)}
 .vis b{text-align:right;font-size:20px}
+.fin{min-height:26px;color:var(--sand);font-size:15px;font-variant-numeric:tabular-nums}.fin b{color:var(--hi);font-size:18px;margin-left:4px}
 .ck>div{display:grid;grid-template-columns:1fr 72px 1fr;place-items:center;height:26px;border-top:1px solid var(--line);font-size:15px;font-weight:600}
 .ck svg{width:22px;height:22px;fill:none;stroke:var(--hi);stroke-width:2.2;stroke-linecap:round}
 .mul,.pad{display:grid;gap:6px;touch-action:manipulation}

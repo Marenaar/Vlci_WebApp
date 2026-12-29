@@ -14,7 +14,8 @@
   const uuid = () => crypto.randomUUID ? crypto.randomUUID()
     : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16));
 
-  let G = load('vlci_game');                               // rozehraný zápas { id, game, in, out, need, players, legs, open }
+  let G = load('vlci_game');                               // rozehraný zápas { id, game, in, out, need, sets, by2, players, legs, open }
+  let sets = load('vlci_sets') || false;                   // umí databáze sety? (před spuštěním setup.sql ne)
   let roster = load('vlci_roster') || [];
   let view = G && G.open ? 'play' : 'list';                // list / new / play / detail
   let list = [], more = false, det = null, set = null, mul = 1, ask = null, note = null;
@@ -29,8 +30,10 @@
   /* ---------- stav rozehraného zápasu ---------- */
   const cur = () => G.legs[G.legs.length - 1];
   const state = l => D.leg(G, G.players.length, l.starter, l.darts);
-  const wins = () => G.players.map((_, i) => G.legs.filter(l => l.winner === i).length);
-  const champion = () => wins().indexOf(G.need);           // -1 = ještě se hraje
+  const score = (extra = []) => D.score(G, G.players.length, G.legs.filter(l => l.winner !== undefined).map(l => l.winner).concat(extra));
+  const champion = () => score().champion;                 // -1 = ještě se hraje
+  const wins = () => { const s = score(); return G.sets > 1 ? s.sets : s.total; };   // hlavní skóre: sety, bez setů legy
+  const setLog = (log, on) => on > 1 ? `<p class="dim">Sety: ${log.map(l => l.join(':')).join(', ')}</p>` : '';
 
   /* ---------- displej při hře nezhasíná ---------- */
   async function awake() {
@@ -42,7 +45,8 @@
   }
 
   /* ---------- seznam ---------- */
-  const scoreRow = m => m.players.map(p => `<span class="${p.legs === m.legs_to_win ? 'win' : ''}">${E(p.name)}${p.guest ? ' <small class="dim">host</small>' : ''}</span><b>${p.legs}</b>`).join('');
+  const pts = (m, p) => m.sets_to_win > 1 ? p.sets : p.legs;
+  const scoreRow = m => m.players.map(p => `<span class="${pts(m, p) === Math.max(...m.players.map(x => pts(m, x))) ? 'win' : ''}">${E(p.name)}${p.guest ? ' <small class="dim">host</small>' : ''}</span><b>${pts(m, p)}</b>`).join('');
 
   function listView() {
     const running = G ? `<div class="rev"><p><b>${champion() < 0 ? 'Rozehraný zápas' : 'Neuložený zápas'}</b><br>${G.players.map((p, i) => `${E(p.name)} ${wins()[i]}`).join(' : ').replace(/ (\d+) : (.*) (\d+)$/, ' $1 : $3 $2')}<br><span class="dim">${GAMES[G.game]}</span></p>
@@ -62,7 +66,7 @@
     }
     try {
       const r = await T.rpc('practice_list', { p_token: me().token });
-      loaded = true; list = r.matches; more = r.more; roster = r.players; store('vlci_roster', roster);
+      loaded = true; list = r.matches; more = r.more; roster = r.players; sets = !!r.sets; store('vlci_roster', roster); store('vlci_sets', sets);
       if (view === 'list') draw();
     } catch (e) { if (view === 'list') await failed(e, true); }
   }
@@ -87,7 +91,10 @@
       <label>Hráč 2<select name="p1" required><option value="">Vyber hráče</option><option value="guest" ${set.p[1] === 'guest' ? 'selected' : ''}>Host mimo tým</option>${opt(set.p[1], set.p[0])}</select></label>
       ${set.p[1] === 'guest' ? `<label>Jméno hosta<input name="guest" maxlength="24" autocomplete="off" value="${E(set.guest)}" required></label>` : ''}
       <fieldset><legend>Hra</legend><div class="seg two">${Object.keys(GAMES).map(g => pick('game', g, GAMES[g])).join('')}</div></fieldset>
-      <fieldset><legend>Na kolik vyhraných legů</legend><div class="seg five">${[1, 2, 3, 4, 5].map(n => pick('need', n, n)).join('')}</div></fieldset>
+      ${sets ? `<fieldset><legend>Setů k výhře</legend><div class="seg five">${[1, 2, 3, 4, 5].map(n => pick('sets', n, n === 1 ? 'Bez setů' : n)).join('')}</div></fieldset>`
+        : '<p class="dim">Sety a rozdíl dvou legů čekají na aktualizaci databáze. Správce musí v Supabase znovu spustit soubor setup.sql.</p>'}
+      <fieldset><legend>${set.sets > 1 ? 'Legů k výhře setu' : 'Legů k výhře'}</legend><div class="seg five">${[1, 2, 3, 4, 5].map(n => pick('need', n, n)).join('')}</div></fieldset>
+      ${sets && set.need > 1 ? `<fieldset><legend>Za stavu ${set.need - 1}:${set.need - 1} na legy</legend><div class="seg two">${pick('by2', 0, 'Rozhodne další leg')}${pick('by2', 1, 'Rozdíl 2 legů')}</div></fieldset>` : ''}
       <fieldset><legend>Kdo začíná první leg</legend><div class="seg two">${[0, 1].map(i => pick('first', i, nm(i))).join('')}</div></fieldset>
       <div class="seg"><button class="b act">Začít zápas</button><button type="button" class="b ghost" data-m="list">Zrušit</button></div></form>`;
   }
@@ -95,7 +102,7 @@
   function start() {
     const players = set.p.map(v => v === 'guest' ? { guest: true, name: set.guest.trim() } : { id: +v, name: dn(roster.find(p => String(p.id) === v)) });
     if (players.some(p => !p.name)) { note = { text: 'Vyplň jméno hosta.' }; return draw(); }
-    G = { id: uuid(), game: set.game, in: 'single', out: 'double', need: set.need, players, legs: [{ starter: set.first, darts: [] }], open: true };
+    G = { id: uuid(), game: set.game, in: 'single', out: 'double', need: set.need, sets: set.sets, by2: !!set.by2 && set.need > 1, players, legs: [{ starter: set.first, darts: [] }], open: true };
     mul = 1; view = 'play'; persist(); draw(); scrollTo(0, 0);
   }
 
@@ -105,21 +112,24 @@
 
   function playView() {
     if (champion() >= 0) return endView();
-    const X = G.game === '501', s = state(cur()), w = wins(), st = D.stats(G, G.players.length, G.legs);
+    const X = G.game === '501', s = state(cur()), sc = score(), w = sc.legs, st = D.stats(G, G.players.length, G.legs);
     const won = s.winner !== null, turn = won ? s.winner : s.turn;
     const last = i => { const v = s.visits.filter(x => x.p === i).pop(); return !v ? '' : v.bust ? 'přehozeno' : X ? `naposledy ${v.score}` : `naposledy ${v.marks} zás.`; };
     const side = (p, i) => `<div class="pl ${i === turn ? 'on' : ''}" ${i === turn ? 'aria-current="true"' : ''}>
-      <div class="pl-n"><span>${E(p.name)}</span><b aria-label="Vyhrané legy: ${w[i]}">${w[i]}</b></div>
-      <div class="pl-r">${X ? s.rem[i] : s.pts[i]}</div>
+      <div class="pl-n"><span>${E(p.name)}</span>${G.sets > 1 ? '' : `<b aria-label="Vyhrané legy: ${w[i]}">${w[i]}</b>`}</div>
+      <div class="pl-m"><div class="pl-r">${X ? s.rem[i] : s.pts[i]}</div>${G.sets > 1 ? `<div class="pl-s">Sety <b>${sc.sets[i]}</b><br>Legy <b>${w[i]}</b></div>` : ''}</div>
       <small>${X ? 'Průměr' : 'Zásahy na kolo'} ${num(D.avg(st[i]), X ? 1 : 2)}<br>${last(i) || '&nbsp;'}</small></div>`;
     const darts = s.cur, sum = X ? darts.reduce((a, d) => a + D.value(d), 0) : null;
-    const board = X ? '' : `<div class="ck">${D.TARGETS.map((t, k) => `<div>${mark(s.marks[0][k])}<span>${t === 25 ? 'Střed' : t}</span>${mark(s.marks[1][k])}</div>`).join('')}</div>`;
+    const f = X && !won && s.opened[turn] ? D.finish(s.rem[turn], 3 - darts.length, G.out) : null;
+    const hint = !X || won ? '' : `<p class="fin">${!f ? '' : f.setup ? `Připrav si <b>${D.label(f.darts[0])}</b>, zbude D${f.rest / 2}` : `Zavři <b>${f.darts.map(D.label).join(' · ')}</b>`}</p>`;
+    const board = X ? hint : `<div class="ck">${D.TARGETS.map((t, k) => `<div>${mark(s.marks[0][k])}<span>${t === 25 ? 'Střed' : t}</span>${mark(s.marks[1][k])}</div>`).join('')}</div>`;
     const key = f => { const code = mul * 100 + f, off = f === 25 && mul === 3; return `<button data-m="dart" data-d="${code}" ${off ? 'disabled' : ''} aria-label="${['', 'Single', 'Double', 'Triple'][mul]} ${f === 25 ? 'střed' : f}">${off ? '–' : D.label(code)}</button>`; };
     const undo = `<button data-m="undo" ${G.legs.length > 1 || cur().darts.length ? '' : 'disabled'}>Zpět</button>`;
-    const pad = won ? `<div class="rev"><p><b>Leg ${G.legs.length} vyhrává ${E(G.players[s.winner].name)}.</b></p><div class="seg"><button class="act" data-m="next">${w[s.winner] + 1 === G.need ? 'Ukončit zápas' : 'Další leg'}</button><button data-m="undo">Vrátit šipku</button></div></div>`
+    const after = won ? score([s.winner]) : null, setWon = won && G.sets > 1 && after.log.length > sc.log.length;
+    const pad = won ? `<div class="rev"><p><b>${setWon ? `Leg i ${after.log.length}. set` : 'Leg'} vyhrává ${E(G.players[s.winner].name)}.</b>${after.champion < 0 ? `<br>${G.sets > 1 ? `Sety ${after.sets.join(':')}${setWon ? '' : `, legy ${after.legs.join(':')}`}` : `Stav ${after.legs.join(':')}`}` : ''}</p><div class="seg"><button class="act" data-m="next">${after.champion >= 0 ? 'Ukončit zápas' : setWon ? 'Další set' : 'Další leg'}</button><button data-m="undo">Vrátit šipku</button></div></div>`
       : `<div class="mul" role="group" aria-label="Násobek">${[[1, 'Single'], [2, 'Double'], [3, 'Triple']].map(([m, l]) => `<button data-m="mul" data-n="${m}" class="${mul === m ? 'act' : ''}" aria-pressed="${mul === m}">${l}</button>`).join('')}</div>
       <div class="pad ${X ? '' : 'c'}">${(X ? Array.from({ length: 20 }, (_, i) => i + 1) : D.TARGETS.slice(0, 6)).map(key).join('')}${key(25)}<button data-m="dart" data-d="0">Mimo</button>${undo}</div>`;
-    return `<div class="top bar-t"><span class="dim">${GAMES[G.game]} · ${G.legs.length}. leg, ${goal(G.need)}</span><button class="lnk" data-m="pause">Přerušit</button></div>
+    return `<div class="top bar-t"><span class="dim">${GAMES[G.game]} · ${G.sets > 1 ? `${sc.log.length + 1}. set, ${sc.legs.reduce((a, b) => a + b, 1)}. leg` : `${G.legs.length}. leg, ${goal(G.need)}`}</span><button class="lnk" data-m="pause">Přerušit</button></div>
       <div class="pls">${G.players.map(side).join('')}</div>
       <div class="vis" aria-label="Aktuální nához">${[0, 1, 2].map(i => `<span class="${i < darts.length ? 'in' : ''}">${i < darts.length ? D.label(darts[i]) : ''}</span>`).join('')}${X ? `<b>${sum}</b>` : ''}</div>
       ${board}${pad}`;
@@ -150,7 +160,8 @@
     const l = cur(), s = state(l);
     if (s.winner === null) return;
     l.winner = s.winner;
-    if (champion() < 0) G.legs.push({ starter: (l.starter + 1) % G.players.length, darts: [] });   // začátek se střídá
+    const sc = score(), n = G.players.length;                // začátek se střídá po legách a každý set začíná jiný hráč
+    if (sc.champion < 0) G.legs.push({ starter: (G.legs[0].starter + sc.log.length + sc.legs.reduce((a, b) => a + b, 0)) % n, darts: [] });
     else G.at = new Date().toISOString();
     persist();
   }
@@ -167,7 +178,7 @@
 
   function endView() {
     const w = wins(), names = G.players.map(p => p.name);
-    return `<h2 class="h">Konec zápasu</h2>${noteHtml()}<div class="mt-s big">${G.players.map((p, i) => `<span class="${w[i] === G.need ? 'win' : ''}">${E(p.name)}</span><b>${w[i]}</b>`).join('')}</div>
+    return `<h2 class="h">Konec zápasu</h2>${noteHtml()}<div class="mt-s big">${G.players.map((p, i) => `<span class="${i === champion() ? 'win' : ''}">${E(p.name)}</span><b>${w[i]}</b>`).join('')}</div>${setLog(score().log, G.sets)}
       ${statTable(G.game, names, D.stats(G, names.length, G.legs))}
       <label class="chk"><input type="checkbox" name="public" ${G.pub ? 'checked' : ''}> Ukázat zápas celému týmu</label>
       <p class="dim">Jinak ho uvidí jen hráči zápasu a ten, kdo ho uložil. Změnit to jde i později.</p>
@@ -177,7 +188,7 @@
 
   async function saveGame() {
     const st = D.stats(G, G.players.length, G.legs);
-    await T.rpc('save_practice', { p_token: me() ? me().token : null, p_match: { client_id: G.id, played_at: G.at, game: G.game, in: G.in, out: G.out, legs_to_win: G.need, is_public: !!G.pub,
+    await T.rpc('save_practice', { p_token: me() ? me().token : null, p_match: { client_id: G.id, played_at: G.at, game: G.game, in: G.in, out: G.out, legs_to_win: G.need, sets_to_win: G.sets || 1, by_two: !!G.by2, is_public: !!G.pub,
       players: G.players.map((p, i) => ({ ...(p.guest ? { guest: p.name } : { id: p.id }), stats: st[i] })),
       legs: G.legs.map(l => ({ starter: l.starter, winner: l.winner, darts: l.darts })) } });
     G = null; persist(); view = 'list'; note = { text: 'Zápas uložen.', ok: true };
@@ -185,14 +196,16 @@
 
   /* ---------- uložený zápas ---------- */
   function detailView() {
-    const m = det.match, names = m.players.map(p => p.name);
+    const m = det.match, names = m.players.map(p => p.name), rules = { need: m.legs_to_win, sets: m.sets_to_win, by2: m.by_two };
+    const upTo = k => D.score(rules, names.length, det.legs.slice(0, k).map(l => l.winner));
+    const legName = i => { const s = upTo(i); return m.sets_to_win > 1 ? `Set ${s.log.length + 1}, leg ${s.legs.reduce((a, b) => a + b, 1)}` : `Leg ${i + 1}`; };
     const legs = det.legs.map((l, i) => {
       const s = D.leg(m, names.length, l.starter, l.darts);
-      return `<details><summary>Leg ${i + 1}: ${E(names[l.winner])} <span class="dim">${s.visits.filter(v => v.p === l.winner).reduce((a, v) => a + (v.bust ? 3 : v.darts.length), 0)} šipek</span></summary>
+      return `<details><summary>${legName(i)}: ${E(names[l.winner])} <span class="dim">${s.visits.filter(v => v.p === l.winner).reduce((a, v) => a + (v.bust ? 3 : v.darts.length), 0)} šipek</span></summary>
         <ol class="vs-l">${s.visits.map(v => `<li><span>${E(names[v.p])}</span><span>${v.darts.map(d => d ? D.label(d) : '–').join('  ')}</span><b>${v.bust ? 'přehoz' : m.game === '501' ? v.score : v.marks + ' zás.'}</b></li>`).join('')}</ol></details>`;
     }).join('');
-    return `<button class="lnk" data-m="list">Zpět na zápasy</button>${noteHtml()}<div class="mt-s big">${scoreRow(m)}</div>
-      <p class="dim">${day(m.played_at)} · ${GAMES[m.game]} · ${goal(m.legs_to_win)} · ${m.is_public ? 'vidí celý tým' : 'soukromý'}</p>
+    return `<button class="lnk" data-m="list">Zpět na zápasy</button>${noteHtml()}<div class="mt-s big">${scoreRow(m)}</div>${setLog(upTo(det.legs.length).log, m.sets_to_win)}
+      <p class="dim">${day(m.played_at)} · ${GAMES[m.game]} · ${m.sets_to_win > 1 ? `na ${m.sets_to_win} ${m.sets_to_win < 5 ? 'vyhrané sety' : 'vyhraných setů'}, set ${goal(m.legs_to_win)}` : goal(m.legs_to_win)}${m.by_two ? ', rozdíl 2 legů' : ''} · ${m.is_public ? 'vidí celý tým' : 'soukromý'}</p>
       ${statTable(m.game, names, m.players.map(p => p.stats))}<div class="lgs">${legs}</div>
       ${m.mine ? `<button class="b ghost" data-m="public">${m.is_public ? 'Vrátit na soukromý' : 'Ukázat týmu'}</button>` : ''}
       ${!m.can_delete ? '' : ask === 'delete' ? confirmHtml('Smazat zápas i se všemi šipkami? Nepůjde vrátit.', 'Smazat', 'delete') : '<button class="lnk" data-m="ask-delete">Smazat zápas</button>'}`;
@@ -212,7 +225,7 @@
   }
 
   const ACT = {
-    new() { const m = me(), mine = roster.some(p => p.id === m.player_id); set = { p: [mine ? String(m.player_id) : '', ''], guest: '', game: '501', need: 2, first: 0 }; view = 'new'; },
+    new() { const m = me(), mine = roster.some(p => p.id === m.player_id); set = { p: [mine ? String(m.player_id) : '', ''], guest: '', game: '501', sets: 1, need: 2, by2: 0, first: 0 }; view = 'new'; },
     set(b) { const k = b.dataset.k; set[k] = k === 'game' ? b.dataset.val : +b.dataset.val; },
     list() { view = 'list'; det = null; },
     async more() { const r = await T.rpc('practice_list', { p_token: me().token, p_offset: list.length }); const have = new Set(list.map(m => m.id)); list = list.concat(r.matches.filter(m => !have.has(m.id))); more = r.more; },
