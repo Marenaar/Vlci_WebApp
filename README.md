@@ -40,7 +40,7 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 - Trénink zmizí ze seznamu den po konání. Změna data smaže přihlášení na původní den.
 
 ## Seznam verzí
-`changelog.json`: nová verze se přidává **na začátek** seznamu (pole `new` = nové věci, `fix` = opravy). První záznam se zobrazí v patičce jako aktuální verze. Při změně skriptů nebo stylů zvyš také číslo `?v=` v `index.html`, aby si prohlížeče stáhly čerstvé soubory.
+`changelog.json`: nová verze se přidává **na začátek** seznamu (pole `new` = nové věci, `fix` = opravy). První záznam se zobrazí v patičce jako aktuální verze. Při změně skriptů nebo stylů zvyš také číslo `?v=` v `index.html`, aby si prohlížeče stáhly čerstvé soubory. Obojí najednou udělá `node dev/release.mjs` (viz `CLAUDE.md`).
 
 ## Sponzoři
 Záložka *Sponzoři* čte soubor `sponzori.json` v kořeni repozitáře. Prázdný seznam `[]` zobrazí text „Sponzory brzy doplníme“. Sponzor se přidá jako položka seznamu, zobrazují se v uvedeném pořadí:
