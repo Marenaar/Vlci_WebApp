@@ -55,7 +55,7 @@
     const rows = list.map(m => `<button class="mt" data-m="detail" data-id="${m.id}"><span class="mt-s">${scoreRow(m)}</span>
       <small class="dim">${day(m.played_at)} · ${GAMES[m.game]} · ${m.is_public ? 'vidí tým' : 'soukromý'}</small></button>`).join('');
     return `${HEAD}${noteHtml()}${running}${rows ? `<div class="mts">${rows}</div>` : !loaded ? '' : '<p class="dim">Zatím tu není žádný zápas. Uvidíš tu svoje zápasy a ty, které spoluhráči ukázali týmu.</p>'}
-      ${more ? '<button class="b ghost" data-m="more">Načíst starší</button>' : ''}`;
+      ${more ? '<button class="b ghost" data-m="more">Načíst starší</button>' : ''}${rows ? '<a class="lnk" href="#hra">Statistiky z tréninku</a>' : ''}`;
   }
 
   async function openList() {
@@ -167,11 +167,11 @@
   }
 
   /* ---------- souhrn ---------- */
-  function statTable(game, names, st) {
-    const pct = o => o.tries ? `${Math.round(100 * o.hits / o.tries)} % (${o.hits}/${o.tries})` : '–';
-    const rows = game === '501' ? [['Průměr na 3 šipky', o => num(D.avg(o))], ['Nejvyšší nához', o => o.best], ['95+ / 133+ / 170+', o => `${o.s95} / ${o.s133} / ${o.s170}`],
+  function statTable(game, names, st, head = []) {
+    const pct = o => o.tries ? `${Math.round(100 * o.hits / o.tries)}\u00a0% (${o.hits}/${o.tries})` : '–';
+    const rows = head.concat(game === '501' ? [['Průměr na 3 šipky', o => num(D.avg(o))], ['Nejvyšší nához', o => o.best], ['95+ / 133+ / 170+', o => `${o.s95} / ${o.s133} / ${o.s170}`],
       ['Nejvyšší zavření', o => o.checkout || '–'], ['Úspěšnost na double', pct], ['Nejlepší leg (šipek)', o => o.leg || '–']]
-      : [['Zásahy na kolo', o => num(D.avg(o), 2)], ['Nejlepší nához (zásahů)', o => o.best], ['Hozených šipek', o => o.darts]];
+      : [['Zásahy na kolo', o => num(D.avg(o), 2)], ['Nejlepší nához (zásahů)', o => o.best], ['Hozených šipek', o => o.darts]]);
     return `<table class="stt"><thead><tr><td></td>${names.map(n => `<th scope="col">${E(n)}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(([l, f]) => `<tr><th scope="row">${l}</th>${st.map(o => `<td>${f(o)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
@@ -210,6 +210,50 @@
       ${m.mine ? `<button class="b ghost" data-m="public">${m.is_public ? 'Vrátit na soukromý' : 'Ukázat týmu'}</button>` : ''}
       ${!m.can_delete ? '' : ask === 'delete' ? confirmHtml('Smazat zápas i se všemi šipkami? Nepůjde vrátit.', 'Smazat', 'delete') : '<button class="lnk" data-m="ask-delete">Smazat zápas</button>'}`;
   }
+
+  /* ---------- Statistiky → Trénink (#hra): moje čísla a tým, počítá je databáze (practice_stats) ---------- */
+  const sbox = document.getElementById('pstats'), SHEAD = '<h2 class="h">Statistiky z tréninku</h2>';
+  const matchesN = n => `${n} ${n === 1 ? 'zápas' : n < 5 ? 'zápasy' : 'zápasů'}`;
+  const BASE = [['Zápasy', o => o.matches], ['Výhry', o => `${o.wins} (${Math.round(100 * o.wins / o.matches)}\u00a0%)`], ['Legy', o => `${o.legs}:${o.legs_all - o.legs}`]];
+  let sum = null, sgame = null, statsOn = false;            // data z databáze, vybraná hra, je karta otevřená?
+
+  function drawStats() {
+    if (!sgame) sgame = Object.keys(GAMES).sort((a, b) => (sum.me[b]?.all.matches || 0) - (sum.me[a]?.all.matches || 0))[0];   // otevře se hra, kterou hraju víc
+    const mine = sum.me[sgame], X = sgame === '501', opened = new Set([...sbox.querySelectorAll('details[open]')].map(d => d.dataset.id));
+    const team = (sum.team[sgame] || []).sort((a, b) => D.avg(b) - D.avg(a) || a.name.localeCompare(b.name, 'cs'));
+    const cols = !mine ? [] : mine.all.matches > 5 ? [mine.all, mine.last] : [mine.all];
+    sbox.innerHTML = `${SHEAD}<div class="seg two" role="group" aria-label="Hra">${Object.keys(GAMES).map(g => `<button data-game="${g}" class="${g === sgame ? 'act' : ''}" aria-pressed="${g === sgame}">${GAMES[g]}</button>`).join('')}</div>
+      <h3 class="h sm">Moje čísla</h3>${mine ? `${statTable(sgame, ['Celkem', 'Posledních\u00a05'].slice(0, cols.length), cols, BASE)}<p class="dim">Ze všech tvých zápasů, i soukromých. Vidíš je jen ty.</p>`
+        : '<p class="dim">V téhle hře zatím nemáš uložený žádný zápas.</p><a class="b" href="#zapasy">Přejít na zápasy</a>'}
+      <h3 class="h sm">Tým</h3>${team.length ? `<p class="dim">Jen ze zápasů ukázaných týmu, řazeno podle ${X ? 'průměru na 3 šipky' : 'zásahů na kolo'}.</p>
+        <div class="lgs tm">${team.map(o => `<details data-id="${o.id}" ${opened.has(String(o.id)) ? 'open' : ''}><summary><span>${E(o.name)} <small class="dim">${matchesN(o.matches)}</small></span><b>${num(D.avg(o), X ? 1 : 2)}</b></summary>${statTable(sgame, [], [o], BASE.slice(1))}</details>`).join('')}</div>`
+        : '<p class="dim">Zatím nikdo neukázal týmu žádný zápas z téhle hry. Ukázat ho může ten, kdo ho zapsal, v detailu zápasu.</p>'}`;
+  }
+
+  async function openStats() {
+    if (!T.configured()) { sbox.innerHTML = SHEAD + '<p class="dim">Připravujeme.</p>'; return; }
+    if (!me() || me().must_change) {
+      sum = sgame = null;
+      sbox.innerHTML = `${SHEAD}<p class="dim">${me() ? 'Nejdřív si změň dočasný PIN.' : 'Statistiky z tréninku vidí přihlášení hráči.'}</p><a class="b" href="#profil">${me() ? 'Změnit PIN' : 'Přihlásit se'}</a>`;
+      return;
+    }
+    const token = me().token;
+    try {
+      const r = await T.rpc('practice_stats', { p_token: token });
+      if (!me() || me().token !== token) return;
+      sum = r; drawStats();
+    } catch (e) {
+      if (e.message === 'not_logged_in') { await T.expired(); return openStats(); }
+      if (e.message !== 'no_fn') console.error(e);
+      sbox.innerHTML = `${SHEAD}<p class="err" role="alert">${E(T.errText(e))}${e.message === 'no_fn' ? '' : ' <button class="lnk" data-again>Zkusit znovu</button>'}</p>`;
+    }
+  }
+  sbox.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.game) { sgame = b.dataset.game; drawStats(); sbox.querySelector(`[data-game="${sgame}"]`).focus({ preventScroll: true }); }
+    else openStats();
+  });
 
   /* ---------- vykreslení a události ---------- */
   function draw() {
@@ -268,9 +312,9 @@
   });
   box.addEventListener('submit', e => { e.preventDefault(); note = null; start(); });
 
-  const onTab = t => { shown = t === 'zapasy'; ask = note = null; if (shown) { if (view === 'detail' || view === 'new') view = 'list'; render(); } else { document.body.classList.remove('playing'); awake(); } };
+  const onTab = t => { statsOn = t === 'hra'; if (statsOn) openStats(); shown = t === 'zapasy'; ask = note = null; if (shown) { if (view === 'detail' || view === 'new') view = 'list'; render(); } else { document.body.classList.remove('playing'); awake(); } };
   document.addEventListener('vlci-tab', e => onTab(e.detail));
-  document.addEventListener('vlci-refresh', () => { if (shown && view === 'list') openList(); });
+  document.addEventListener('vlci-refresh', () => { if (shown && view === 'list') openList(); if (statsOn) openStats(); });
   document.addEventListener('visibilitychange', awake);
   onTab(location.hash.slice(1));
 })();

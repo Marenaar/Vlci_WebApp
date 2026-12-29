@@ -13,6 +13,8 @@ Web šipkařského týmu. Čisté HTML/CSS/JS bez buildu a bez závislostí, Git
 | `index.html` | kostra: záložka = `<div class="tab" id="t-…">` s kartou `<section id="…">`, spodní menu `.nav`, panel Více `#more-menu` |
 | `assets/app.js` | veřejná část: záložky (`TABS`, `route`), Verze, sloučení rozpisu (`merge`), příští zápas, tabulka, historie, sponzoři, obnovení, kalendář |
 | `assets/team.js` | vše přes databázi: přihlášení, docházka a občerstvení, Trénink, Statistiky, Profil, Správa (zápasy, liga, hráči) |
+| `assets/darts.js` | pravidla a počítání šipkových her, bez obrazovky |
+| `assets/match.js` | tréninkové zápasy (`#zapasy`) a Statistiky → Trénink (`#hra`); přihlášení a `rpc` bere z `window.VLCI_TEAM` |
 | `assets/style.css` | všechny styly; barvy jsou proměnné v `:root`, části mají komentáře |
 | `supabase/setup.sql` | celé schéma i funkce; spouští ho ručně uživatel |
 | `scripts/fetch_data.py` | import ze sipky.org do `data.json`, workflow každé 3 hodiny |

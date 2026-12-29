@@ -127,7 +127,7 @@
     }
     return s;
   }
-  const avg = o => o.darts ? 3 * (o.points ?? o.marks) / o.darts : 0;
+  const avg = o => o.darts ? 3 * (o.points || o.marks || 0) / o.darts : 0;
 
   const api = { TARGETS, mult, field, value, label, leg, stats, score, finish, avg };
   if (typeof module !== 'undefined') module.exports = api; else root.DARTS = api;

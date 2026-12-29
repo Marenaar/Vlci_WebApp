@@ -53,7 +53,7 @@ const settle = async p => {                                  // počká, až doj
   await p.waitForFunction(() => document.fonts.status === 'loaded' && !document.querySelector('main [aria-busy=true]')
     && !/Načítám…/.test([...document.querySelectorAll('.tab:not([hidden])')].map(e => e.innerText).join()), null, { timeout: 3000 }).catch(() => {});   // co nedojede, ohlásí look()
 };
-const click = async (p, name) => { await p.locator('button:visible, a:visible', { hasText: name }).first().click(); await settle(p); };
+const click = async (p, name) => { await p.locator('button:visible, a:visible, summary:visible', { hasText: name }).first().click(); await settle(p); };
 
 /** Nic nepřetéká do strany, nic nezůstalo na „Načítám…“, karta není prázdná a není v ní undefined. */
 async function look(page) {
@@ -91,6 +91,10 @@ async function smoke() {
     ['hrac', 'zapas', ['Hraju', 'Beru to'], 'Hraje 2[^]*Zajišťuje: Adam Rychlý'],
     ['hrac', 'trenink', ['Přihlásit na trénink'], 'Jdeš na trénink · Přihlášených: 3'],
     ['hrac', 'profil', [fill({ nick: 'Áda' }), 'Uložit přezdívku'], 'Přezdívka uložena'],
+    ['hrac', 'hra', ['Barča'], 'Posledních 5[^]*7 [^]*Jen ze zápasů ukázaných týmu[^]*Barča 3 zápasy'],
+    ['hrac', 'hra', ['Cricket Cut Throat'], 'Zásahy na kolo [1-9]'],
+    ['spravce', 'hra', [], 'nemáš uložený žádný zápas[^]*Adam Rychlý 5 zápasů'],   // soukromé zápasy v týmu nejsou
+    ['hrac', 'zapasy', [p => p.locator('#matches .mt').first().click(), 'Vrátit na soukromý'], 'zase soukromý'],
     ['spravce', 'zapas', [p => p.locator('[data-ae=open]').first().click(), p => p.locator('[data-ae=pick][data-s=yes]').click(), p => p.locator('[data-ae=save]').click()], 'Hraje 2'],
     ['spravce', 'trenink', ['+ Přidat trénink', p => fill({ date: new Date(Date.now() + 9 * 864e5).toLocaleDateString('sv-SE'), place: 'Hospoda' })(p), p => p.locator('#training form .act').click()], 'Trénink přidán'],
     ['spravce', 'sprava', [p => p.locator('#admin [data-do=open]').first().click(), 'Odložit', p => p.locator('[name=unknown]').check(), p => p.locator('#admin form .act').click()], 'odložený bez termínu'],
