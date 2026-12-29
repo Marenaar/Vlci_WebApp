@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.14",
+  "date": "2026-12-29",
+  "title": "Záložka Liga",
+  "new": [
+   "Tabulka a Historie jsou spolu v záložce Liga, nahoře se mezi nimi přepíná.",
+   "Profil je zase přímo ve spodním menu."
+  ]
+ },
+ {
   "version": "3.13",
   "date": "2026-12-29",
   "title": "Přehlednější menu",

@@ -26,11 +26,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreMenu.
 document.addEventListener('focusin', e => { if (!moreMenu.hidden && !e.target.closest('.nav')) setMore(false); });
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
+  const shown = cur === 'verze' ? prevTab : cur, inNav = shown === 'historie' ? 'tabulka' : shown;   // Tabulka a Historie jsou v menu společně jako Liga
   TABS.forEach(x => {
     document.getElementById('t-' + x).hidden = x !== cur;
     const a = document.querySelector(`.nav [data-t="${x}"]`);
-    if (a) { if (x === cur || (cur === 'verze' && x === prevTab)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    if (a) { if (x === inNav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   });
+  $('#liga').hidden = cur !== 'tabulka' && cur !== 'historie';
+  document.querySelectorAll('#liga a').forEach(a => { if (a.hash === '#' + cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   moreBtn.classList.toggle('cur', !!moreMenu.querySelector('[aria-current]'));   // otevřená stránka z panelu Více
   setMore(false);
   const back = document.querySelector('#changelog [data-back]');
