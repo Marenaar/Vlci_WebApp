@@ -1,5 +1,18 @@
 [
  {
+  "version": "3.14",
+  "date": "2026-12-29",
+  "title": "Záložka Liga",
+  "new": [
+   "Tabulka a Historie jsou spolu v záložce Liga, nahoře se mezi nimi přepíná.",
+   "Sponzoři jsou přímo ve spodním menu. Profil zůstává pod Více."
+  ],
+  "fix": [
+   "Na úzkých telefonech se jména hráčů v docházce už nepřekrývají s tlačítky.",
+   "Řádky v seznamech mají stejné odsazení, tlačítka reagují hned při dotyku a appka se načte rychleji."
+  ]
+ },
+ {
   "version": "3.13",
   "date": "2026-12-29",
   "title": "Přehlednější menu",

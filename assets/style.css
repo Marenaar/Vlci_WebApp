@@ -3,6 +3,7 @@
 body{margin:0;background:var(--bg);color:var(--sand);font:16px/1.45 'Inter',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 ::selection{background:var(--sand);color:var(--bg)}
 :focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+b{font-weight:600}
 input,select{caret-color:var(--hi)}
 main{max-width:520px;margin:0 auto;padding:20px 16px 32px;display:flex;flex-direction:column;gap:18px}
 header{display:flex;align-items:center;gap:14px}
@@ -14,21 +15,23 @@ h1.h{font-size:30px}h2.h{font-size:16px}
 .card{border:1px solid var(--edge);background:var(--card);padding:18px;display:flex;flex-direction:column;gap:10px}
 .card p{margin:0}
 .card.hi{border-color:var(--sand)}
-.top{display:flex;justify-content:space-between;align-items:center}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.top>.dim{text-align:right}.top>.h.sm{margin-top:0}
+.top>a.lnk{display:flex;align-items:center;align-self:center;margin:-10px 0}
 .chip{font-size:12px;padding:4px 10px;border:1px solid var(--field);white-space:nowrap;align-self:center;flex:none}
 .chip.on{color:var(--hi);border-color:var(--sand);font-weight:600}
-.vs{font-size:22px;line-height:1.25;margin:0}
+h2.vs{font-size:22px;line-height:1.25;margin:0}
 .vs small{display:block;color:var(--dim);font:14px 'Inter',sans-serif;letter-spacing:0;text-transform:none}
 a{color:var(--sand);text-underline-offset:3px;text-decoration-thickness:1px}
 a:hover{color:var(--hi)}
 .t,.st .top span,.m b,.pin{font-variant-numeric:tabular-nums}
-.t{display:grid;grid-template-columns:26px minmax(0,1fr) 26px 62px 30px;gap:6px;align-items:center;min-height:32px;border-top:1px solid var(--line);font-size:13px}
+.t{display:grid;grid-template-columns:26px minmax(0,1fr) 26px 62px 30px;gap:6px;align-items:center;min-height:40px;border-top:1px solid var(--line);font-size:13px}
 .t>span:nth-child(n+3){text-align:right}
 .t>span:nth-child(2){overflow-wrap:anywhere;padding:6px 0}
 .t abbr{text-decoration:none;cursor:help}
 .t.hd{border-top:0;font-size:12px;letter-spacing:.1em;color:var(--dim);text-transform:uppercase;min-height:24px}
 .t.me{margin:0 -6px;padding:0 6px;background:var(--tint);color:var(--hi);font-weight:600;outline:1px solid var(--sand)}
-.m{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}
+.m{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:12px 0}
 .m small{color:var(--dim);font-size:13px}
 
 /* přihlášení, docházka, správa */
@@ -50,9 +53,9 @@ input[type=checkbox]{min-height:0;width:18px;height:18px}
 .err{margin:0;color:var(--hi);border:1px solid var(--sand);padding:8px 12px;background:var(--tint);font-size:14px}
 .err .lnk{min-height:0;padding:0}
 .ok{margin:0;color:var(--sand);border:1px dashed var(--field);padding:8px 12px;font-size:14px}
-.pr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.pr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;padding:6px 0;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
 .pr:not(.col)>.seg{margin-left:auto}
-.pr.col{flex-direction:column;align-items:flex-start;padding:8px 0}
+.pr.col{flex-direction:column;align-items:flex-start;padding:10px 0}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{font:600 13px 'Inter',sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--field);background:transparent;color:var(--sand);cursor:pointer}
 .seg button:hover{border-color:var(--hi);color:var(--hi)}
@@ -76,7 +79,7 @@ header .icon{margin-left:auto}
 .icon svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .icon[aria-busy=true]{opacity:1}.icon[aria-busy=true] svg{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.icon[aria-busy=true] svg{animation:none}}
+@media (prefers-reduced-motion:reduce){.icon[aria-busy=true] svg{animation:none}.icon[aria-busy=true]{opacity:.5}}
 button:disabled{cursor:progress}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .rev{border:1px solid var(--sand);padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--tint2)}
@@ -90,7 +93,7 @@ button:disabled{cursor:progress}
 label small{font-size:13px}
 input:disabled{opacity:.5}
 .pr.col .rev{width:100%}
-.pr>b{flex:none}.pr>span{flex:1;min-width:0}
+.pr>b{flex:none}.pr>span{flex:1 1 88px;min-width:0;overflow-wrap:anywhere}   /* když se jméno vedle tlačítek nevejde, tlačítka jdou pod něj */
 
 /* záložky a spodní menu */
 [hidden]{display:none!important}
@@ -110,14 +113,20 @@ main{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 .sheet a[aria-current]{color:var(--hi);font-weight:600}
 .sheet :focus-visible,.nav>:focus-visible{outline-offset:-2px}
 a.b{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;align-self:flex-start}
-.st{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding:10px 0;font-size:14px}
+.st{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding:14px 0;font-size:14px}
+.st .top span{white-space:nowrap}
 .bar{height:8px;background:var(--tint);border:1px solid var(--faint)}
 .bar i{display:block;height:100%;background:var(--sand)}
 
 /* seznam verzí */
-.ver{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.ver{border-top:1px solid var(--line);padding:16px 0;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .ver ul{margin:0;padding-left:18px}.ver li{margin:3px 0}
 
+/* Liga: přepínač Tabulka / Historie */
+.sw{display:flex;border:1px solid var(--edge)}
+.sw a{flex:1;display:grid;place-items:center;min-height:44px;font-size:15px;color:var(--sand);text-decoration:none}
+.sw a:hover{color:var(--hi)}
+.sw a[aria-current]{background:var(--sand);color:var(--bg);font-weight:600}
 /* sponzoři */
 .sp-list{display:flex;flex-direction:column}
 .sp{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line);color:var(--sand);text-decoration:none;min-height:72px}
@@ -127,11 +136,19 @@ a.sp:hover b{color:var(--hi);text-decoration:underline;text-underline-offset:3px
 .sp-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
 .sp-txt small{color:var(--dim);font-size:13px}
 .sp-url{overflow-wrap:anywhere}
+/* řádky pod sebou: mezera karty (10px) se nepřičítá, text je mezi linkami uprostřed */
+.m+.m,.pr+.pr,.st+.st,.tr+.tr,.ver+.ver{margin-top:-10px}
+/* odezva na dotyk */
+.b:active{background:var(--dim);border-color:var(--dim);color:var(--bg)}
+.b.ghost:active,.seg button:not(.act):active,.icon:active,.nav>a:active,.nav>button:active,.sheet a:active,.sw a:not([aria-current]):active{background:var(--tint);color:var(--hi)}
+.seg button.act:active{background:var(--dim)}
+.lnk:active{color:var(--dim)}
+@media (max-width:389px){header .lab{letter-spacing:.06em}.pr:not(.col)>.seg{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}}
 /* na telefonech bez verzálek, ať mají popisky vzduch */
 @media (max-width:480px){.nav>a,.nav>button{letter-spacing:0;text-transform:none}}
 
 /* tréninky */
-.tr{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding:12px 0 6px;font-size:14px}
+.tr{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding:14px 0;font-size:14px}
 .tr .top{gap:12px;align-items:flex-start}.tr .top>span{min-width:0;overflow-wrap:anywhere}
 .tr .top b{font-size:16px;color:var(--hi)}
 .tr .top .lnk{align-self:flex-start;padding:0;flex:none;margin-top:-10px}

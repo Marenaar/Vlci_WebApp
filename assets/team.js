@@ -387,7 +387,7 @@
       <button class="act" data-adm="${a}" data-id="${x.id}" data-ok="1">${yes}</button><button data-adm="cancel" data-id="${x.id}">Zrušit</button></div></div>`;
   }
 
-  const mk = (id, name, pin) => ({ id, name, pin, text: `Ahoj ${name}, tvůj dočasný PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, v nabídce Profil vyber své jméno a přihlas se. Appka tě hned vyzve, ať si nastavíš vlastní PIN.` });
+  const mk = (id, name, pin) => ({ id, name, pin, text: `Ahoj ${name}, tvůj dočasný PIN do appky Vlků je ${pin}. Otevři ${location.origin}${location.pathname}, klepni dole na Více, pak na Profil, vyber své jméno a přihlas se. Appka tě hned vyzve, ať si nastavíš vlastní PIN.` });
 
   async function adminAction(b) {
     const a = b.dataset.adm, id = +b.dataset.id, pl = adm.find(x => x.id === id);
@@ -436,7 +436,7 @@
     if (!b || b.disabled || (b.closest('form') && b.getAttribute('type') !== 'button')) return;   // odeslání formulářů řeší událost submit
     const box = b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : b.closest('#training') ? 'tr' : b.closest('#admin') ? 'adm' : null;
     if (!box) return;
-    const s = sel(b), kb = e.detail === 0;              // detail 0 = stisk z klávesnice
+    const s = sel(b), kb = e.detail === 0 || document.activeElement === b;   // klávesnice (detail 0) nebo tlačítko s fokusem, třeba ze čtečky
     note = { box: '', text: '' };
     if (!b.dataset.adm) { reveal = null; pend = null; }
     let changed = false;
@@ -474,6 +474,7 @@
     else if (ask && b.dataset.do) boxes.adm.querySelector('[role=alertdialog] button')?.focus();
     else if (changed) toNote();
     else if (b.dataset.adm === 'pin' && b.dataset.ok) showPin(box);
+    else if (pend && b.dataset.adm) boxes.adm.querySelector('[role=alertdialog] button')?.focus();
     else if (kb || note.text) refocus(box, b.dataset.adm === 'cancel' ? `[data-adm="open"][data-id="${b.dataset.id}"]` : s);
   });
 

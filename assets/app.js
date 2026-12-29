@@ -26,11 +26,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreMenu.
 document.addEventListener('focusin', e => { if (!moreMenu.hidden && !e.target.closest('.nav')) setMore(false); });
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
+  const shown = cur === 'verze' ? prevTab : cur, inNav = shown === 'historie' ? 'tabulka' : shown;   // Tabulka a Historie jsou v menu společně jako Liga
   TABS.forEach(x => {
     document.getElementById('t-' + x).hidden = x !== cur;
     const a = document.querySelector(`.nav [data-t="${x}"]`);
-    if (a) { if (x === cur || (cur === 'verze' && x === prevTab)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+    if (a) { if (x === inNav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   });
+  $('#liga').hidden = cur !== 'tabulka' && cur !== 'historie';
+  document.querySelectorAll('#liga a').forEach(a => { if (a.hash === '#' + cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   moreBtn.classList.toggle('cur', !!moreMenu.querySelector('[aria-current]'));   // otevřená stránka z panelu Více
   setMore(false);
   const back = document.querySelector('#changelog [data-back]');
@@ -52,7 +55,7 @@ const isoCz = s => { const [y, m, d] = s.split('-').map(Number); return `${d}. $
 const items = (lab, a) => a && a.length ? `<p class="lab">${lab}</p><ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
 function renderLog(list) {
   VER = list[0].version; foot();
-  $('#changelog').innerHTML = `<div class="top"><h2 class="h">Verze a změny</h2><a href="#${prevTab}" data-back>Zpět</a></div>` +
+  $('#changelog').innerHTML = `<div class="top"><h2 class="h">Verze a změny</h2><a class="lnk" href="#${prevTab}" data-back>Zpět</a></div>` +
     list.map((v, i) => `<div class="ver"><div class="top"><b>Verze ${esc(v.version)}${v.title ? ' · ' + esc(v.title) : ''}</b>${i === 0 ? '<span class="chip on">aktuální</span>' : ''}</div>
       <small class="dim">${isoCz(v.date)}</small>${items('Nové', v.new)}${items('Opravy', v.fix)}</div>`).join('');
 }
@@ -118,10 +121,10 @@ function render(d, stale) {
 
   $('#table').innerHTML = `<div class="top"><h2 class="h">Tabulka</h2>
     <span class="dim">${d.source_sync ? 'aktualizováno ' + syncCz(d.source_sync) : ''}</span></div>
-    ${d.pending ? '<p class="dim">Tohle je tabulka předchozí ligy. Nová se načte při nejbližší aktualizaci, do 3 hodin.</p>' : ''}` + (d.standings.length ? `<div class="t hd"><span>#</span><span>Družstvo</span><span><abbr title="Odehrané zápasy">Z</abbr></span><span><abbr title="Vyhrané a prohrané zápasy">Skóre</abbr></span><span><abbr title="Body">B</abbr></span></div>` +
-    d.standings.map(s => `<div class="t ${s.id === me ? 'me' : ''}"><span>${s.rank}</span><span>${esc(s.name)}</span>
-      <span>${s.played}</span><span>${s.score[0]}:${s.score[1]}</span><span>${s.points}</span></div>`).join('') +
-    '<p class="dim">Z = odehraná utkání · Skóre = vyhrané : prohrané zápasy · B = body</p>' : '<p class="dim">Tabulka se objeví, jakmile ji sipky.org zveřejní.</p>');
+    ${d.pending ? '<p class="dim">Tohle je tabulka předchozí ligy. Nová se načte při nejbližší aktualizaci, do 3 hodin.</p>' : ''}` + (d.standings.length ? `<div class="tb" role="table" aria-label="Tabulka ligy"><div class="t hd" role="row"><span role="columnheader" aria-label="Pořadí">#</span><span role="columnheader">Družstvo</span><span role="columnheader"><abbr title="Odehraná utkání">Z</abbr></span><span role="columnheader"><abbr title="Vyhrané a prohrané zápasy">Skóre</abbr></span><span role="columnheader"><abbr title="Body">B</abbr></span></div>` +
+    d.standings.map(s => `<div class="t ${s.id === me ? 'me' : ''}" role="row"><span role="cell">${s.rank}</span><span role="cell">${esc(s.name)}</span>
+      <span role="cell">${s.played}</span><span role="cell">${s.score[0]}:${s.score[1]}</span><span role="cell">${s.points}</span></div>`).join('') +
+    '</div><p class="dim">Z = odehraná utkání · Skóre = vyhrané : prohrané zápasy · B = body</p>' : '<p class="dim">Tabulka se objeví, jakmile ji sipky.org zveřejní.</p>');
 
   renderHistory(d);
   SRC = d.source_url; foot();
