@@ -623,6 +623,48 @@ end $$;
 grant execute on function practice_list(uuid, int), practice_detail(uuid, int), save_practice(uuid, jsonb),
   set_practice_public(uuid, int, boolean), delete_practice(uuid, int) to anon;
 
+-- ---------- statistiky z tréninkových zápasů ----------
+-- Číslo ze souhrnu hráče. Souhrn posílá telefon, proto se cokoli jiného než číslo bere jako nula.
+create or replace function _practice_num(s jsonb, k text) returns numeric language sql immutable as $$
+  select case when jsonb_typeof(s->k) = 'number' then (s->>k)::numeric else 0 end
+$$;
+revoke all on function _practice_num(jsonb, text) from public, anon, authenticated;
+
+-- me: moje čísla ze všech mých zápasů, i soukromých (all = celkem, last = posledních 5 v každé hře).
+-- team: aktivní hráči, jen ze zápasů ukázaných týmu, ať ze součtů nejde poznat soukromý zápas. Hosté se nepočítají.
+create or replace function practice_stats(p_token uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare p players;
+begin
+  p := _auth(p_token);
+  return (
+    with r as (
+      select m.game, m.is_public, pp.player_id, pp.legs, pp.stats s,
+             (select sum(o.legs) from practice_players o where o.match_id = m.id) as legs_all,
+             (select l.winner = pp.side from practice_legs l where l.match_id = m.id order by l.leg desc limit 1) as won,   -- zápas končí legem vítěze
+             row_number() over (partition by pp.player_id, m.game order by m.played_at desc, m.id desc) as rn
+      from practice_players pp join practice_matches m on m.id = pp.match_id
+      where pp.player_id is not null
+    ), scoped as (
+      select 'all' as scope, r.* from r where player_id = p.id
+      union all select 'last', r.* from r where player_id = p.id and rn <= 5
+      union all select 'team', r.* from r join players a on a.id = r.player_id and a.active where r.is_public
+    ), t as (
+      select scope, game, player_id, json_build_object('id', player_id,
+        'name', (select coalesce(nullif(nickname, ''), name) from players where id = player_id),
+        'matches', count(*), 'wins', count(*) filter (where won), 'legs', sum(legs), 'legs_all', sum(legs_all),
+        'darts', sum(_practice_num(s, 'darts')), 'points', sum(_practice_num(s, 'points')), 'marks', sum(_practice_num(s, 'marks')),
+        'best', max(_practice_num(s, 'best')), 's95', sum(_practice_num(s, 's95')), 's133', sum(_practice_num(s, 's133')), 's170', sum(_practice_num(s, 's170')),
+        'tries', sum(_practice_num(s, 'tries')), 'hits', sum(_practice_num(s, 'hits')), 'checkout', max(_practice_num(s, 'checkout')),
+        'leg', coalesce(min(nullif(_practice_num(s, 'leg'), 0)), 0)) as j
+      from scoped group by scope, game, player_id
+    )
+    select json_build_object(
+      'me', (select coalesce(json_object_agg(game, x), '{}'::json) from (select game, json_object_agg(scope, j) x from t where scope <> 'team' group by game) q),
+      'team', (select coalesce(json_object_agg(game, x), '{}'::json) from (select game, json_agg(j order by player_id) x from t where scope = 'team' group by game) q)));
+end $$;
+grant execute on function practice_stats(uuid) to anon;
+
 -- ---------- úvodní hráči (soupiska ze sipky.org) + účet správce ----------
 -- Spustí se jen na prázdné tabulce. Úvodní PINy se vypíšou jako výsledek tohoto dotazu.
 with names(n, adm, pl) as (

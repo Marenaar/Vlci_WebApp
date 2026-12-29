@@ -1,11 +1,37 @@
 // Napodobenina databáze a data.json pro dev/check.mjs. Data drží v paměti, jména jsou smyšlená, data se počítají od dneška.
 // Nová funkce v setup.sql, kterou volá web = nová položka v RPC níže. Názvy parametrů se kontrolují proti setup.sql.
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 const root = new URL('../', import.meta.url);
 export const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 const err = m => { throw new Error(m); };
 const OK = { ok: true };
+const D = createRequire(import.meta.url)('../assets/darts.js');
+
+/** Odehrané tréninkové zápasy: šipky padají podle pevné řady čísel, takže vyjdou vždy stejně. */
+function playedMatches() {
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, skill = [0, .5, .35, .45, .6, .3, .4];
+  const play = (id, game, ids, is_public, sets_to_win = 1) => {
+    const m = { id, created_by: ids[0], played_at: new Date(Date.now() - id * 864e5).toISOString(), game, in: 'single', out: 'double', legs_to_win: 2, sets_to_win, by_two: false, is_public, legs: [] };
+    const rules = { need: 2, sets: sets_to_win }, sc = () => D.score(rules, 2, m.legs.map(l => l.winner));
+    while (sc().champion < 0) {
+      const l = { starter: m.legs.length % 2, darts: [] };
+      for (let s; (s = D.leg(m, 2, l.starter, l.darts)).winner === null;) {
+        const aim = game === '501' ? (D.finish(s.rem[s.turn], 3 - s.cur.length % 3, 'double') || { darts: [320] }).darts[0] : 300 + (D.TARGETS.find((t, k) => t < 25 && s.marks[s.turn][k] < 3) || 0);
+        l.darts.push(aim === 300 ? 125 : rnd() < skill[ids[s.turn] || 6] ? aim : rnd() < .7 ? 100 + (D.field(aim) === 25 ? 5 : D.field(aim)) : 0);
+        l.winner = D.leg(m, 2, l.starter, l.darts).winner;
+      }
+      m.legs.push(l);
+    }
+    const s = sc(), st = D.stats(m, 2, m.legs);
+    m.players = ids.map((p, i) => ({ id: p, guest: p ? null : 'Host Karel', legs: s.total[i], sets: s.sets[i], stats: st[i] }));
+    return m;
+  };
+  return [[1, 2, true], [3, 1, false], [1, 4, true], [1, null, false], [2, 5, true], [1, 5, true], [5, 1, true], [2, 1, true, 2]].map((x, i) => play(i + 1, '501', x.slice(0, 2), x[2], x[3]))
+    .concat(play(9, 'cricket_ct', [1, 2], true), play(10, 'cricket_ct', [3, 5], true));
+}
 
 /** Podpisy funkcí ze setup.sql: { název: [{ name, optional }] } */
 export function sqlFunctions() {
@@ -41,7 +67,22 @@ export function createDb(role) {
   let catering = [], fixtures = [], id = 100;
   const leagues = [{ league_id: 10, name: '2. liga F', season: '2026/27', team_id: 1, is_current: true }];
   let trainings = [{ id: 1, date: day(2), time: '18:00', place: 'U Dvořáků, Hlavní 119', in: [2, 3] }];
+  let practice = playedMatches();
   const find = (list, i) => list.find(x => x.id === i) || err('not_found');
+
+  const sees = (m, p) => m.is_public || m.created_by === p.id || m.players.some(x => x.id === p.id);
+  const nameOf = i => (x => x.nickname || x.name)(find(players, i));
+  const practiceJson = ({ legs, created_by, ...m }, p) => ({ ...m, mine: created_by === p.id, can_delete: p.is_admin || created_by === p.id,
+    players: m.players.map(x => ({ ...x, guest: !!x.guest, name: x.guest || nameOf(x.id) })) });
+  // součty jako practice_stats v setup.sql
+  const total = (list, i) => {
+    const mine = list.map(m => ({ m, x: m.players.find(x => x.id === i) })).filter(r => r.x), num = k => mine.map(r => r.x.stats[k] || 0), add = k => num(k).reduce((a, b) => a + b, 0);
+    if (!mine.length) return null;
+    return { id: i, name: nameOf(i), matches: mine.length, wins: mine.filter(r => r.m.players[r.m.legs.at(-1).winner] === r.x).length,
+      legs: mine.reduce((a, r) => a + r.x.legs, 0), legs_all: mine.reduce((a, r) => a + r.m.legs.length, 0),
+      ...Object.fromEntries(['darts', 'points', 'marks', 's95', 's133', 's170', 'tries', 'hits'].map(k => [k, add(k)])),
+      best: Math.max(...num('best')), checkout: Math.max(...num('checkout')), leg: Math.min(...num('leg').filter(Boolean).concat(999)) % 999 };
+  };
 
   // (parametry, přihlášený hráč) => výsledek; err('kód') = chyba, kterou by vrátila databáze
   const RPC = {
@@ -71,6 +112,23 @@ export function createDb(role) {
       return { id: t.id };
     },
     admin_delete_training: a => { find(trainings, a.p_id); trainings = trainings.filter(t => t.id !== a.p_id); return OK; },
+    practice_list: (a, p) => { const l = practice.filter(m => sees(m, p)), o = a.p_offset || 0;
+      return { matches: l.slice(o, o + 20).map(m => practiceJson(m, p)), more: l.length > o + 20, sets: true, players: players.filter(x => x.active && x.plays).map(({ id, name, nickname }) => ({ id, name, nickname })) }; },
+    practice_detail: (a, p) => { const m = find(practice.filter(x => sees(x, p)), a.p_id); return { match: practiceJson(m, p), legs: m.legs }; },
+    save_practice: (a, p) => { const { players: pl, legs, ...m } = a.p_match, w = D.score({ need: m.legs_to_win, sets: m.sets_to_win, by2: m.by_two }, pl.length, legs.map(l => l.winner));
+      practice.unshift({ ...m, id: ++id, created_by: p.id, legs, players: pl.map((x, i) => ({ id: x.id ?? null, guest: x.guest || null, legs: w.total[i], sets: w.sets[i], stats: x.stats })) }); return { id }; },
+    set_practice_public: (a, p) => { find(practice.filter(m => m.created_by === p.id), a.p_id).is_public = a.p_public; return OK; },
+    delete_practice: (a, p) => { find(practice.filter(m => m.created_by === p.id || p.is_admin), a.p_id); practice = practice.filter(m => m.id !== a.p_id); return OK; },
+    practice_stats: (a, p) => {
+      const out = { me: {}, team: {} };
+      for (const g of ['501', 'cricket_ct']) {
+        const all = practice.filter(m => m.game === g), mine = all.filter(m => m.players.some(x => x.id === p.id));
+        if (mine.length) out.me[g] = { all: total(mine, p.id), last: total(mine.slice(0, 5), p.id) };
+        const team = players.filter(x => x.active).map(x => total(all.filter(m => m.is_public), x.id)).filter(Boolean);
+        if (team.length) out.team[g] = team;
+      }
+      return out;
+    },
     admin_players: () => players,
     admin_add_player: a => { players.push({ id: ++id, name: a.p_name, nickname: null, active: true, is_admin: false, plays: a.p_plays, must_change: true }); return { id, pin: '654321' }; },
     admin_reset_pin: a => { find(players, a.p_player).must_change = true; return { pin: '654321' }; },

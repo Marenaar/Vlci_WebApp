@@ -46,6 +46,7 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 - V 501 appka radí zavření podle zbytku a počtu zbývajících šipek (`finish` v `assets/darts.js`; doporučené cesty jdou upravit v tabulce `CHART`).
 - Rozehraný zápas je jen v telefonu. Do databáze se uloží jednou, až po dohrání. Všechny šipky legu jsou v jednom řádku.
 - Uložený zápas vidí jeho hráči a ten, kdo ho zapsal. Ten ho může ukázat celému týmu. Smazat ho smí on nebo správce.
+- *Statistiky → Trénink* (verze 3.19) sčítá uložené zápasy, je potřeba znovu spustit celý `supabase/setup.sql`. Hráč vidí svoje čísla ze všech svých zápasů, čísla ostatních jen ze zápasů ukázaných týmu. Hosté se nepočítají.
 - Pravidla a počítání jsou v `assets/darts.js`, obrazovky v `assets/match.js`.
 
 ## Seznam verzí
