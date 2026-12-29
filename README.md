@@ -29,7 +29,7 @@ Tabulky jsou před webem zavřené (zapnutá RLS bez politik). Web smí jen vola
 
 ## Správa ligy a zápasů (verze 3.11)
 - Jednorázově spusť znovu celý `supabase/setup.sql` (přidá tabulky `leagues` a `fixtures`, stávající data nechá být).
-- Záložka *Správa* se v menu ukazuje jen správcům a má části *Zápasy*, *Liga* a *Hráči*.
+- Záložka *Správa* se v menu pod *Více* ukazuje jen správcům a má části *Zápasy*, *Liga* a *Hráči*.
 - Rozpis se dál stahuje ze sipky.org do `data.json`. V tabulce `fixtures` jsou jen ruční zápasy a úpravy správce, které mají přednost. Jakmile sipky.org zveřejní výsledek, platí data odtud.
 - Změna data zápasu smaže odpovědi v docházce na původní den a občerstvení přesune na nový termín.
 - Nová sezona: *Správa → Liga → Přidat ligu nebo sezonu*, vlož odkaz na rozpis ligy. Data se stáhnou do 3 hodin, nebo hned po ručním spuštění workflow.

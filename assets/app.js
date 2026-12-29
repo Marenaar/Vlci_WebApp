@@ -15,8 +15,15 @@ const announce = t => { const l = $('#live'); if (l) { l.textContent = ''; setTi
 const syncCz = s => { const m = /(\d+)\.(\d+)\.\d{4}\s+(\d+):(\d+)/.exec(s || ''); return m ? `${+m[1]}. ${+m[2]}. v ${+m[3]}:${m[4]}` : esc(s || ''); };
 
 /* ---------- záložky (hash: #zapas #trenink #tabulka #historie #statistiky #profil #sprava) ---------- */
-const TABS = ['zapas', 'trenink', 'tabulka', 'historie', 'statistiky', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům
+const TABS = ['zapas', 'trenink', 'tabulka', 'historie', 'statistiky', 'sponzori', 'profil', 'sprava', 'verze'];   // „verze“ není v menu, otevírá se z patičky a profilu; „sprava“ je v menu jen správcům; co není v dolní liště, je v panelu Více
 let prevTab = 'zapas';
+const moreBtn = $('#more-btn'), moreMenu = $('#more-menu'), scrim = $('#scrim');
+const setMore = on => { moreMenu.hidden = scrim.hidden = !on; moreBtn.setAttribute('aria-expanded', on); };
+moreBtn.addEventListener('click', () => setMore(moreMenu.hidden));
+scrim.addEventListener('click', () => setMore(false));
+moreMenu.addEventListener('click', e => { if (e.target.closest('a')) { setMore(false); moreBtn.focus({ preventScroll: true }); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !moreMenu.hidden) { setMore(false); moreBtn.focus(); } });
+document.addEventListener('focusin', e => { if (!moreMenu.hidden && !e.target.closest('.nav')) setMore(false); });
 function route() {
   const t = (location.hash || '#zapas').slice(1), cur = TABS.includes(t) ? t : 'zapas';
   TABS.forEach(x => {
@@ -24,6 +31,8 @@ function route() {
     const a = document.querySelector(`.nav [data-t="${x}"]`);
     if (a) { if (x === cur || (cur === 'verze' && x === prevTab)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   });
+  moreBtn.classList.toggle('cur', !!moreMenu.querySelector('[aria-current]'));   // otevřená stránka z panelu Více
+  setMore(false);
   const back = document.querySelector('#changelog [data-back]');
   if (back) back.href = '#' + prevTab;
   if (cur !== 'verze') prevTab = cur;

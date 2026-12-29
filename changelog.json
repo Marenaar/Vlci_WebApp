@@ -1,5 +1,13 @@
 [
  {
+  "version": "3.13",
+  "date": "2026-12-29",
+  "title": "Přehlednější menu",
+  "new": [
+   "Spodní menu má jen Zápas, Trénink, Tabulku a Historii. Statistiky, Sponzoři, Profil a pro správce Správa jsou pod tlačítkem Více."
+  ]
+ },
+ {
   "version": "3.12",
   "date": "2026-12-29",
   "title": "Tréninky",

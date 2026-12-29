@@ -61,7 +61,7 @@
   }
 
   const isAdmin = () => !!(S && S.is_admin && !S.must_change);
-  const syncNav = () => { document.querySelector('.nav').classList.toggle('adm', isAdmin()); document.querySelector('.nav [data-t=sprava]').hidden = !isAdmin(); };
+  const syncNav = () => { document.querySelector('.nav [data-t=sprava]').hidden = !isAdmin(); };
   const renderAll = () => { syncNav(); return Promise.all([renderAtt(), renderProf(), tab === 'statistiky' ? renderStats() : null, tab === 'sprava' ? renderAdm() : null,
     tab === 'trenink' && !trEdit ? renderTr() : null]); };   // rozepsaný formulář tréninku se nepřekresluje
 
