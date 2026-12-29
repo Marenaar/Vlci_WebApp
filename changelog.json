@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.18",
+  "date": "2026-12-29",
+  "title": "Sety v tréninkových zápasech",
+  "new": [
+   "Tréninkový zápas jde hrát na sety. Nastavíš, kolik setů je potřeba k výhře a kolik legů má set.",
+   "Za vyrovnaného stavu na legy si vybereš, jestli rozhodne další leg, nebo se hraje do rozdílu dvou legů."
+  ]
+ },
+ {
   "version": "3.17",
   "date": "2026-12-29",
   "title": "Tréninkové zápasy",

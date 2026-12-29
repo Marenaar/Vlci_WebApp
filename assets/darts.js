@@ -73,8 +73,22 @@
     });
     return out;
   }
+  // Stav zápasu z vítězů legů. cfg: need = legů k výhře (setu), sets = setů k výhře (1 = bez setů),
+  // by2 = za vyrovnaného stavu se hraje až do rozdílu dvou legů, jinak rozhodne jeden další leg.
+  function score(cfg, n, winners) {
+    const zero = () => Array(n).fill(0), s = { legs: zero(), sets: zero(), total: zero(), log: [], champion: -1 };
+    for (const w of winners) {
+      if (s.champion >= 0) break;
+      s.legs[w]++; s.total[w]++;
+      const lead = s.legs[w] - Math.max(...s.legs.filter((_, i) => i !== w));
+      if (s.legs[w] < cfg.need || (cfg.by2 && cfg.need > 1 && lead < 2)) continue;
+      s.sets[w]++; s.log.push(s.legs); s.legs = zero();
+      if (s.sets[w] === (cfg.sets || 1)) s.champion = w;
+    }
+    return s;
+  }
   const avg = o => o.darts ? 3 * (o.points ?? o.marks) / o.darts : 0;
 
-  const api = { TARGETS, mult, field, value, label, leg, stats, avg };
+  const api = { TARGETS, mult, field, value, label, leg, stats, score, avg };
   if (typeof module !== 'undefined') module.exports = api; else root.DARTS = api;
 })(typeof window === 'undefined' ? globalThis : window);
