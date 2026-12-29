@@ -1,7 +1,7 @@
 (() => {
   const C = window.VLCI || {};
   const configured = () => !!(C.supabaseUrl && C.supabaseKey);
-  const boxes = { att: document.getElementById('attendance'), prof: document.getElementById('profile'), stats: document.getElementById('stats'), tr: document.getElementById('training'), adm: document.getElementById('admin') };
+  const boxes = { me: document.getElementById('mine'), att: document.getElementById('attendance'), prof: document.getElementById('profile'), stats: document.getElementById('stats'), tr: document.getElementById('training'), adm: document.getElementById('admin') };
   const E = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const dn = p => p.nickname || p.name;                 // zobrazované jméno: přezdívka, jinak jméno
   const MSG = {
@@ -27,6 +27,7 @@
   let data, next, ov, adm, players = null, reveal = null, pend = null, open = null, ren = null, addOpen = false, loginPin = null;
   let sec = 'zapasy', edit = null, ask = null;            // Správa: část, otevřený formulář { kind, id }, potvrzení { a, id }
   let trs = [], trEdit = null, trAsk = null;              // Trénink: seznam, otevřený formulář ('new' nebo id), potvrzení smazání (id)
+  let attEdit = null;                                     // Docházka: správce mění odpověď { match, p, s }, uloží se až tlačítkem Uložit
   let view = 'main', note = { box: '', text: '', ok: false };
   let tab = (location.hash || '#zapas').slice(1);
 
@@ -53,7 +54,7 @@
   async function authFail(e, box) {
     if (e.message === 'not_logged_in') {
       S = null; trEdit = trAsk = null; save();
-      say('prof', 'Přihlášení vypršelo, přihlas se znovu.');
+      say(box === 'att' ? 'me' : 'prof', 'Přihlášení vypršelo, přihlas se znovu.');
       return renderAll();
     }
     fail(box, e);
@@ -65,7 +66,7 @@
   const renderAll = () => { syncNav(); return Promise.all([renderAtt(), renderProf(), tab === 'statistiky' ? renderStats() : null, tab === 'sprava' ? renderAdm() : null,
     tab === 'trenink' && !trEdit ? renderTr() : null]); };   // rozepsaný formulář tréninku se nepřekresluje
 
-  /* ---------- přihlašovací formulář (v Profilu i přímo v kartě Docházka) ---------- */
+  /* ---------- přihlašovací formulář (v Profilu, v Tréninku i přímo u příštího zápasu) ---------- */
   async function loginForm(box) {
     players = players || await rpc('player_list');
     const last = get('vlci_last'), known = players.some(p => String(p.id) === last);
@@ -74,15 +75,36 @@
       <button class="b">Přihlásit</button></form>${HELP}`;
   }
 
-  /* ---------- karta Zápas: docházka a občerstvení ---------- */
+  /* ---------- karta Zápas: moje účast u příštího zápasu, pod ním docházka týmu a občerstvení ---------- */
   async function renderAtt() {
+    const solo = html => { ov = attEdit = null; boxes.att.hidden = true; show('me', html); };   // bez přihlášení není v docházce co ukázat
+    if (configured() && next && !S) {
+      try {
+        const form = await loginForm('me');
+        if (S || (!note.text && boxes.me.querySelector('[data-f=login]'))) return;   // obnovení na pozadí nesmí smazat rozepsaný PIN
+        return solo(`<h3 class="h sm">Tvoje účast</h3><p class="dim">Přihlas se a potvrď, jestli hraješ.</p>${noteHtml('me')}${form}`);
+      } catch (e) { return solo(`<p class="err" role="alert">${E(errText(e))}</p><button class="b" data-v="retry">Zkusit znovu</button>`); }
+    }
+    if (configured() && next && S.must_change) return solo('<h3 class="h sm">Tvoje účast</h3><p class="dim">Nejdřív si změň dočasný PIN.</p><a class="b" href="#profil">Změnit PIN</a>');
+    boxes.att.hidden = false;
+    if (!configured() || !next) show('me', '');
     if (!configured()) return show('att', HEAD.att + '<p class="dim">Připravujeme: každý hráč si zde potvrdí účast a u domácích zápasů se určí, kdo zajistí občerstvení.</p>');
     if (!next) return show('att', HEAD.att + '<p class="dim">Zatím není vypsaný další zápas.</p>');
     try {
-      if (!S) return show('att', `${HEAD.att}<p class="dim">Přihlas se a potvrď, jestli v ${dateCz(next.date)} hraješ.</p>${noteHtml('att')}${await loginForm('att')}`);
-      if (S.must_change) return show('att', `${HEAD.att}<p class="dim">Nejdřív si změň dočasný PIN.</p><a class="b" href="#profil">Změnit PIN</a>`);
+      if (!ov) meView();                                   // tlačítka drží místo, než přijde odpověď ze serveru
       ov = await rpc('overview', { p_token: S.token }); attView();
-    } catch (e) { await authFail(e, 'att'); }
+    } catch (e) {
+      if (e.message !== 'not_logged_in' && ov && note.text) return attView();   // chyba akce je už vypsaná u tlačítek, seznam zůstane
+      if (ov) meView(); else show('me', '');
+      await authFail(e, 'att');
+    }
+  }
+
+  function meView() {
+    const st = ov && (ov.attendance.find(a => a.match === next.date && a.player === ov.me.id) || {}).status;
+    if (ov && !ov.players.some(p => p.id === ov.me.id)) return show('me', noteHtml('me'));
+    show('me', `<h3 class="h sm">Tvoje účast</h3>${noteHtml('me')}<div class="seg big">${['yes', 'no', 'maybe'].map(s =>
+      `<button data-att="${s}" class="${st === s ? 'act' : ''}" aria-pressed="${st === s}" ${ov ? '' : 'disabled'}>${MY[s]}</button>`).join('')}</div>${st ? '<button class="lnk" data-att="">Zrušit odpověď</button>' : ''}`);
   }
 
   const tag = st => `<span class="tag ${st || 'none'}">${st ? ST[st] : NONE}</span>`;
@@ -92,15 +114,14 @@
     const att = Object.fromEntries(ov.attendance.filter(a => a.match === key).map(a => [a.player, a.status]));
     const cnt = s => ov.players.filter(p => att[p.id] === s).length;
     const none = ov.players.length - cnt('yes') - cnt('no') - cnt('maybe');
-    const mySt = att[me.id], inTeam = ov.players.some(p => p.id === me.id);
-    const mine = inTeam ? `<div class="you"><h3 class="h sm">Tvoje účast</h3><div class="seg big">${['yes', 'no', 'maybe'].map(s =>
-      `<button data-att="${s}" data-p="${me.id}" class="${mySt === s ? 'act' : ''}" aria-pressed="${mySt === s}">${MY[s]}</button>`).join('')}</div></div>` : '';
-    const rows = ov.players.filter(p => p.id !== me.id).map(p => {
-      const st = att[p.id];
-      const ctl = me.is_admin
-        ? `<div class="seg">${['yes', 'no', 'maybe'].map(s => `<button data-att="${s}" data-p="${p.id}" class="${st === s ? 'act' : ''}" aria-pressed="${st === s}" aria-label="${E(dn(p))}: ${ST[s]}">${ST[s]}</button>`).join('')}</div>`
-        : tag(st);
-      return `<div class="pr"><span title="${E(p.name)}">${E(dn(p))}</span>${ctl}</div>`;
+    if (attEdit && (attEdit.match !== key || !me.is_admin)) attEdit = null;
+    meView();
+    const rows = ov.players.map(p => {
+      const mine = p.id === me.id, isOpen = !!attEdit && attEdit.p === p.id;
+      // Správce vidí stav jako ostatní. Změna je schválně na tři kroky (Změnit, vybrat, Uložit), aby nešla udělat omylem.
+      const ctl = me.is_admin && !mine ? `<button class="lnk" data-ae="${isOpen ? 'close' : 'open'}" data-p="${p.id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Zavřít' : 'Změnit účast'}: ${E(dn(p))}">${isOpen ? 'Zavřít' : 'Změnit'}</button>`
+        : me.is_admin ? '<i class="lnk"></i>' : '';               // prázdné místo, ať stavy drží sloupec
+      return `<div class="pr att"><span title="${E(p.name)}">${E(dn(p))}${mine ? ' <small class="dim">(ty)</small>' : ''}</span>${tag(att[p.id])}${ctl}</div>${isOpen ? attForm(p) : ''}`;
     }).join('');
     const c = ov.catering.find(x => x.match === key);
     const cat = home
@@ -108,8 +129,32 @@
           ${!c ? `<button class="b" data-cat="${me.id}">Beru to</button>` : c.player === me.id ? '<button class="b ghost" data-cat="">Zrušit</button>' : ''}</div>
         ${me.is_admin ? `<label class="dim">Přidělit (správce)<select data-catsel><option value="">nikdo</option>${ov.players.map(p => `<option value="${p.id}" ${c && c.player === p.id ? 'selected' : ''}>${E(dn(p))}</option>`).join('')}</select></label>` : ''}`
       : '<p class="dim">Venkovní zápas, občerstvení se neřeší.</p>';
-    show('att', `${HEAD.att}${noteHtml('att')}${mine}<div class="top"><h3 class="h sm">Tým · ${dateCz(key)}</h3><button class="lnk" data-share>Sdílet sestavu</button></div>
+    show('att', `${HEAD.att}${noteHtml('att')}<div class="top"><h3 class="h sm">Tým · ${dateCz(key)}</h3><button class="lnk" data-share>Sdílet sestavu</button></div>
       <p class="dim sum">Hraje ${cnt('yes')} · Nehraje ${cnt('no')} · Možná ${cnt('maybe')} · Bez odpovědi ${none}</p>${rows}${cat}`);
+  }
+
+  const attForm = p => `<div class="rev ae" role="group" aria-label="Změna účasti: ${E(dn(p))}"><p>Účast hráče <b>${E(dn(p))}</b>:</p>
+    <div class="seg opts">${['yes', 'no', 'maybe', ''].map(s => `<button data-ae="pick" data-p="${p.id}" data-s="${s}" class="${attEdit.s === s ? 'act' : ''}" aria-pressed="${attEdit.s === s}">${s ? ST[s] : NONE}</button>`).join('')}</div>
+    <div class="seg end"><button class="b act" data-ae="save" data-p="${p.id}">Uložit</button><button class="b ghost" data-ae="close" data-p="${p.id}">Zrušit</button></div></div>`;
+
+  // Uloží odpověď a promítne ji i do načteného přehledu, kdyby se ho hned potom nepovedlo obnovit.
+  async function setAtt(player, status) {
+    const match = next.date;
+    await rpc('set_attendance', { p_token: S.token, p_match: match, p_status: status, p_player: player });
+    ov.attendance = ov.attendance.filter(a => a.match !== match || a.player !== player).concat(status ? { match, player, status } : []);
+  }
+
+  async function attAction(b) {
+    const a = b.dataset.ae, id = +b.dataset.p, p = ov.players.find(x => x.id === id);
+    const cur = (ov.attendance.find(x => x.match === next.date && x.player === id) || {}).status || '';
+    if (a === 'open') attEdit = { match: next.date, p: id, s: cur };
+    else if (a === 'pick') attEdit.s = b.dataset.s;
+    else if (a === 'close') attEdit = null;
+    else {
+      const s = attEdit.s;
+      if (s !== cur) { await setAtt(id, s || null); announce(`Uloženo, ${dn(p)}: ${s ? ST[s] : NONE}.`); }
+      attEdit = null;
+    }
   }
 
   async function shareLineup() {
@@ -407,7 +452,7 @@
   }
 
   /* ---------- fokus: po překreslení karty vrátit kurzor na stejné tlačítko ---------- */
-  const KEYS = ['att', 'p', 'cat', 'adm', 'do', 'sec', 'tr', 'id', 'v', 'share'];
+  const KEYS = ['att', 'ae', 's', 'p', 'cat', 'adm', 'do', 'sec', 'tr', 'id', 'v', 'share'];
   const sel = b => 'button' + KEYS.filter(k => k in b.dataset && k !== 'ok').map(k => `[data-${k}="${CSS.escape(b.dataset[k])}"]`).join('');
   function refocus(box, s) {
     const el = boxes[box] && (boxes[box].querySelector(s) || boxes[box].querySelector('[role=alertdialog] button, .err, .ok'));
@@ -434,7 +479,7 @@
   main.addEventListener('click', async e => {
     const b = e.target.closest('button');
     if (!b || b.disabled || (b.closest('form') && b.getAttribute('type') !== 'button')) return;   // odeslání formulářů řeší událost submit
-    const box = b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : b.closest('#training') ? 'tr' : b.closest('#admin') ? 'adm' : null;
+    const box = b.closest('#mine') ? 'me' : b.closest('#attendance') ? 'att' : b.closest('#profile') ? 'prof' : b.closest('#stats') ? 'stats' : b.closest('#training') ? 'tr' : b.closest('#admin') ? 'adm' : null;
     if (!box) return;
     const s = sel(b), kb = e.detail === 0 || document.activeElement === b;   // klávesnice (detail 0) nebo tlačítko s fokusem, třeba ze čtečky
     note = { box: '', text: '' };
@@ -442,7 +487,8 @@
     let changed = false;
     b.setAttribute('aria-busy', 'true'); b.disabled = true;
     try {
-      if (b.dataset.att) { await rpc('set_attendance', { p_token: S.token, p_match: next.date, p_status: b.dataset.att, p_player: +b.dataset.p }); announce(+b.dataset.p === ov.me.id ? `Uloženo: ${MY[b.dataset.att]}.` : 'Účast uložena.'); }
+      if ('att' in b.dataset) { await setAtt(ov.me.id, b.dataset.att || null); announce(b.dataset.att ? `Uloženo: ${MY[b.dataset.att]}.` : 'Odpověď zrušena.'); }
+      else if (b.dataset.ae) await attAction(b);
       else if ('cat' in b.dataset) { await rpc('set_catering', { p_token: S.token, p_match: next.date, p_player: b.dataset.cat ? +b.dataset.cat : null }); announce(b.dataset.cat ? 'Občerstvení zajišťuješ ty.' : 'Občerstvení zrušeno.'); }
       else if ('share' in b.dataset) await shareLineup();
       else if (b.dataset.v === 'out') { S = null; loginPin = null; view = 'main'; save(); }
@@ -455,7 +501,8 @@
     } catch (err) { fail(box, err); }
     if (changed) await reload();
     else if (b.dataset.v === 'out' || b.dataset.v === 'retry') await renderAll();
-    else if (box === 'att') await renderAtt();
+    else if (b.dataset.ae && b.dataset.ae !== 'save') attView();
+    else if (box === 'att' || box === 'me') await renderAtt();
     else if (box === 'stats') await renderStats();
     else if (box === 'tr') await renderTr();
     else if (box === 'adm') { await renderAdm(); if (b.dataset.adm && b.dataset.ok) renderAtt(); }
@@ -469,12 +516,18 @@
       else if (note.text) refocus(box, '.err, .ok');
       else if (kb && swap) refocus(box, `[data-tr="${swap}"][data-id="${b.dataset.id}"]`);
     }
+    else if (b.dataset.ae && !note.text) {
+      if (b.dataset.ae === 'open') boxes.att.querySelector('.ae .act')?.focus({ preventScroll: true });
+      else if (kb) refocus('att', b.dataset.ae === 'pick' ? s : `[data-ae="open"][data-p="${b.dataset.p}"]`);
+      boxes.att.querySelector('.ae')?.scrollIntoView({ block: 'nearest' });
+    }
     else if (ri) { ri.focus(); ri.select(); }
     else if (first) first.focus();
     else if (ask && b.dataset.do) boxes.adm.querySelector('[role=alertdialog] button')?.focus();
     else if (changed) toNote();
     else if (b.dataset.adm === 'pin' && b.dataset.ok) showPin(box);
     else if (pend && b.dataset.adm) boxes.adm.querySelector('[role=alertdialog] button')?.focus();
+    else if (b.dataset.att === '' && kb && !note.text) refocus('me', '[data-att]');
     else if (kb || note.text) refocus(box, b.dataset.adm === 'cancel' ? `[data-adm="open"][data-id="${b.dataset.id}"]` : s);
   });
 
@@ -489,7 +542,7 @@
   main.addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, v = n => f.elements[n].value, kind = f.dataset.f;
-    const box = f.closest('#attendance') ? 'att' : f.closest('#admin') ? 'adm' : f.closest('#training') ? 'tr' : 'prof';
+    const box = f.closest('#mine') ? 'me' : f.closest('#admin') ? 'adm' : f.closest('#training') ? 'tr' : 'prof';
     const btn = f.querySelector('button:not([type=button])');
     if (btn) { btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
     note = { box: '', text: '' };
@@ -544,7 +597,7 @@
     else if (note.text) refocus(box, '.err, .ok');
   });
 
-  document.addEventListener('vlci-tab', e => { tab = e.detail; if (tab === 'statistiky' && data) renderStats(); if (tab === 'sprava') { open = edit = ask = null; renderAdm(); } if (tab === 'trenink') { trEdit = trAsk = null; renderTr(); } });
+  document.addEventListener('vlci-tab', e => { tab = e.detail; if (attEdit) { attEdit = null; attView(); } if (tab === 'statistiky' && data) renderStats(); if (tab === 'sprava') { open = edit = ask = null; renderAdm(); } if (tab === 'trenink') { trEdit = trAsk = null; renderTr(); } });
   document.addEventListener('vlci-refresh', () => { players = null; });
 
   // „nový termín zatím není“ vypne pole s datem

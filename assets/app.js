@@ -97,7 +97,6 @@ let histLeague = null;
 function render(d, stale) {
   const me = d.team.id;
   if (d.league) $('#season').textContent = `${d.league.name} · sezóna ${d.league.season}`;
-  $('#attendance').hidden = false;
   const upcoming = d.next_matches.filter(m => inDays(m) >= 0);
   const [next, ...rest] = upcoming;
 
@@ -180,7 +179,7 @@ function loadData() {
       const cached = store.get('vlci_data');
       if (cached) { render(merge(JSON.parse(cached), await sch), true); return false; }
       $('#next').innerHTML = '<p class="err" role="alert">Data se nepodařilo načíst. Zkontroluj připojení.</p><button class="b" data-reload>Zkusit znovu</button>';
-      $('#attendance').hidden = $('#more').hidden = true;
+      $('#mine').innerHTML = ''; $('#attendance').hidden = $('#more').hidden = true;
       return false;
     });
 }
