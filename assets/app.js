@@ -172,7 +172,7 @@ function loadData() {
       const cached = store.get('vlci_data');
       if (cached) { render(merge(JSON.parse(cached), await sch), true); return false; }
       $('#next').innerHTML = '<p class="err" role="alert">Data se nepodařilo načíst. Zkontroluj připojení.</p><button class="b" data-reload>Zkusit znovu</button>';
-      $('#mine').innerHTML = ''; $('#attendance').hidden = $('#more').hidden = true;
+      $('#mine').innerHTML = ''; $('#catering').hidden = $('#attendance').hidden = $('#more').hidden = true;
       return false;
     });
 }
