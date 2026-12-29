@@ -1,5 +1,13 @@
 [
  {
+  "version": "3.22",
+  "date": "2026-12-29",
+  "title": "Náhozy jen v jedné kategorii",
+  "fix": [
+   "Náhozy 95+, 133+ a 170+ se počítají jen jednou, do nejvyšší dosažené kategorie. Nához 140 je tedy jen ve 133+ a 180 jen v 170+. Platí to i pro starší zápasy."
+  ]
+ },
+ {
   "version": "3.21",
   "date": "2026-12-29",
   "title": "Občerstvení hned pod zápasem",

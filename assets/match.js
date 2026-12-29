@@ -167,9 +167,10 @@
   }
 
   /* ---------- souhrn ---------- */
+  // Souhrn má počty „tolik a víc“ (s95 zahrnuje i s133 a s170), ukazuje se každý nához jen v nejvyšší kategorii.
   function statTable(game, names, st, head = []) {
     const pct = o => o.tries ? `${Math.round(100 * o.hits / o.tries)}\u00a0% (${o.hits}/${o.tries})` : '–';
-    const rows = head.concat(game === '501' ? [['Průměr na 3 šipky', o => num(D.avg(o))], ['Nejvyšší nához', o => o.best], ['95+ / 133+ / 170+', o => `${o.s95} / ${o.s133} / ${o.s170}`],
+    const rows = head.concat(game === '501' ? [['Průměr na 3 šipky', o => num(D.avg(o))], ['Nejvyšší nához', o => o.best], ['95+ / 133+ / 170+', o => `${o.s95 - o.s133} / ${o.s133 - o.s170} / ${o.s170}`],
       ['Nejvyšší zavření', o => o.checkout || '–'], ['Úspěšnost na double', pct], ['Nejlepší leg (šipek)', o => o.leg || '–']]
       : [['Zásahy na kolo', o => num(D.avg(o), 2)], ['Nejlepší nához (zásahů)', o => o.best], ['Hozených šipek', o => o.darts]]);
     return `<table class="stt"><thead><tr><td></td>${names.map(n => `<th scope="col">${E(n)}</th>`).join('')}</tr></thead>
