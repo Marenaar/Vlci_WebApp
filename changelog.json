@@ -2,10 +2,11 @@
  {
   "version": "3.18",
   "date": "2026-12-29",
-  "title": "Sety v tréninkových zápasech",
+  "title": "Sety a nápověda zavření",
   "new": [
    "Tréninkový zápas jde hrát na sety. Nastavíš, kolik setů je potřeba k výhře a kolik legů má set.",
-   "Za vyrovnaného stavu na legy si vybereš, jestli rozhodne další leg, nebo se hraje do rozdílu dvou legů."
+   "Za vyrovnaného stavu na legy si vybereš, jestli rozhodne další leg, nebo se hraje do rozdílu dvou legů.",
+   "V 501 ti appka poradí, jak zavřít na double. Když to šipkami, které ti zbývají, nejde, poradí, co si nechat na příště."
   ]
  },
  {

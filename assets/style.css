@@ -212,6 +212,7 @@ legend{padding:0;margin-bottom:6px;font-size:13px;color:var(--dim)}
 .vis span{display:grid;place-items:center;height:38px;border:1px dashed var(--field);font-weight:600}
 .vis span.in{border-style:solid;color:var(--hi)}
 .vis b{text-align:right;font-size:20px}
+.fin{min-height:26px;color:var(--sand);font-size:15px;font-variant-numeric:tabular-nums}.fin b{color:var(--hi);font-size:18px;margin-left:4px}
 .ck>div{display:grid;grid-template-columns:1fr 72px 1fr;place-items:center;height:26px;border-top:1px solid var(--line);font-size:15px;font-weight:600}
 .ck svg{width:22px;height:22px;fill:none;stroke:var(--hi);stroke-width:2.2;stroke-linecap:round}
 .mul,.pad{display:grid;gap:6px;touch-action:manipulation}

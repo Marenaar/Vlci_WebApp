@@ -120,7 +120,9 @@
       <div class="pl-m"><div class="pl-r">${X ? s.rem[i] : s.pts[i]}</div>${G.sets > 1 ? `<div class="pl-s">Sety <b>${sc.sets[i]}</b><br>Legy <b>${w[i]}</b></div>` : ''}</div>
       <small>${X ? 'Průměr' : 'Zásahy na kolo'} ${num(D.avg(st[i]), X ? 1 : 2)}<br>${last(i) || '&nbsp;'}</small></div>`;
     const darts = s.cur, sum = X ? darts.reduce((a, d) => a + D.value(d), 0) : null;
-    const board = X ? '' : `<div class="ck">${D.TARGETS.map((t, k) => `<div>${mark(s.marks[0][k])}<span>${t === 25 ? 'Střed' : t}</span>${mark(s.marks[1][k])}</div>`).join('')}</div>`;
+    const f = X && !won && s.opened[turn] ? D.finish(s.rem[turn], 3 - darts.length, G.out) : null;
+    const hint = !X || won ? '' : `<p class="fin">${!f ? '' : f.setup ? `Připrav si <b>${D.label(f.darts[0])}</b>, zbude D${f.rest / 2}` : `Zavři <b>${f.darts.map(D.label).join(' · ')}</b>`}</p>`;
+    const board = X ? hint : `<div class="ck">${D.TARGETS.map((t, k) => `<div>${mark(s.marks[0][k])}<span>${t === 25 ? 'Střed' : t}</span>${mark(s.marks[1][k])}</div>`).join('')}</div>`;
     const key = f => { const code = mul * 100 + f, off = f === 25 && mul === 3; return `<button data-m="dart" data-d="${code}" ${off ? 'disabled' : ''} aria-label="${['', 'Single', 'Double', 'Triple'][mul]} ${f === 25 ? 'střed' : f}">${off ? '–' : D.label(code)}</button>`; };
     const undo = `<button data-m="undo" ${G.legs.length > 1 || cur().darts.length ? '' : 'disabled'}>Zpět</button>`;
     const after = won ? score([s.winner]) : null, setWon = won && G.sets > 1 && after.log.length > sc.log.length;
