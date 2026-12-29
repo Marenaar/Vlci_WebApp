@@ -1,5 +1,15 @@
 [
  {
+  "version": "3.20",
+  "date": "2026-12-29",
+  "title": "Obnovení přetažením a Profil nahoře",
+  "new": [
+   "Data obnovíš přetažením prstu dolů, když jsi na začátku stránky. Tlačítko pro obnovení už není potřeba.",
+   "Profil je vpravo nahoře, kde bývalo obnovení.",
+   "Nabídka Více zmizela. Správci mají Správu přímo ve spodním menu."
+  ]
+ },
+ {
   "version": "3.19",
   "date": "2026-12-29",
   "title": "Statistiky z tréninku",

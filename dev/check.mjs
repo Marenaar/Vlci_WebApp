@@ -1,6 +1,6 @@
 // Kontrola webu bez skutečné databáze (viz dev/mock.mjs). Potřebuje Playwright s Chromiem (v cloudu Claude Code je předinstalovaný).
 //   node dev/check.mjs                                  projde všechny záložky a hlavní akce, vypíše jen chyby
-//   node dev/check.mjs shot zapas --role spravce        snímek záložky; další volby: --w 320, --click "Text tlačítka" (i víckrát), --hd, --out cesta.png
+//   node dev/check.mjs shot zapas --role spravce        snímek záložky; další volby: --w 320, --click "Text tlačítka" (i víckrát), --pull 160 (během tahu dolů), --hd, --out cesta.png
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -25,7 +25,7 @@ const browser = await chromium.launch();
 const errors = [];
 
 async function open(role, { w = 390, tab = 'zapas', scale = 1, label = `${role} ${w}px #${tab}` } = {}) {
-  const db = createDb(role), ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: scale, reducedMotion: 'reduce', locale: 'cs-CZ' });
+  const db = createDb(role), ctx = await browser.newContext({ viewport: { width: w, height: 844 }, deviceScaleFactor: scale, reducedMotion: 'reduce', hasTouch: true, locale: 'cs-CZ' });
   const page = await ctx.newPage(), bad = t => errors.push(`${page.label}: ${t}`);
   page.label = label;
   page.setDefaultTimeout(5000);
@@ -52,6 +52,19 @@ const settle = async p => {                                  // počká, až doj
   await p.waitForLoadState('networkidle');
   await p.waitForFunction(() => document.fonts.status === 'loaded' && !document.querySelector('main [aria-busy=true]')
     && !/Načítám…/.test([...document.querySelectorAll('.tab:not([hidden])')].map(e => e.innerText).join()), null, { timeout: 3000 }).catch(() => {});   // co nedojede, ohlásí look()
+};
+/** Tah prstem dolů o `by` px; `hold` = nepouštět (snímek během tahu). */
+const pull = async (p, by, hold) => {
+  const c = await p.context().newCDPSession(p), at = y => [{ x: 200, y }];
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(150) });
+  for (let i = 1; i <= 10; i++) await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(150 + by * i / 10) });
+  if (!hold) await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+/** Ověří, že tah obnovil data (nebo je obnovit neměl). */
+const pulls = (by, want) => async p => {
+  let hit = 0; const on = r => { if (/data\.json/.test(r.url())) hit++; };
+  p.on('request', on); await pull(p, by); await p.waitForTimeout(700); p.off('request', on);
+  if (!!hit !== want) throw new Error(`tah o ${by} px ${want ? 'neobnovil data' : 'obnovil data, i když neměl'}`);
 };
 const click = async (p, name) => { await p.locator('button:visible, a:visible, summary:visible', { hasText: name }).first().click(); await settle(p); };
 
@@ -101,6 +114,12 @@ async function smoke() {
     ['spravce', 'sprava', [p => p.locator('[data-sec=liga]').click()], '2\\. liga F'],
     ['spravce', 'sprava', [p => p.locator('[data-sec=hraci]').click(), p => p.locator('#admin [data-adm=open]').first().click(), 'Nový PIN', 'Vygenerovat PIN'], '654321']
   ];
+  flows.push(
+    ['hrac', 'zapas', [pulls(60, false), pulls(250, true), p => p.locator('header a').click()], 'Přezdívka'],
+    ['hrac', 'tabulka', [p => p.evaluate(() => { document.body.style.minHeight = '3000px'; scrollTo(0, 400); }), pulls(250, false)], 'Tabulka'],
+    ['hrac', 'profil', [fill({ nick: 'Rozepsaná' }), pulls(250, false)], 'Přezdívka'],
+    ['spravce', 'zapas', [p => p.locator('.nav [data-t=sprava]').click()], 'Hráči']
+  );
   for (const [role, tab, steps, want] of flows) jobs.push(async () => {
     const page = await open(role, { tab, label: `akce ${role} #${tab} → ${want}` });
     try {
@@ -126,6 +145,7 @@ try {
     const role = opt('role')[0] || 'hrac', w = +(opt('w')[0] || 390), out = opt('out')[0] || join(tmpdir(), `vlci-${tab}-${role}-${w}.png`);
     const page = await open(role, { w, tab, scale: rest.includes('--hd') ? 2 : 1 });
     for (const c of opt('click')) await click(page, c);
+    if (opt('pull')[0]) await pull(page, +opt('pull')[0], true);
     await page.screenshot({ path: out, fullPage: true });
     console.log(out);
   } else console.log(`Zkontrolováno: ${await smoke()} obrazovek a akcí.`);
